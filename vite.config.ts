@@ -1,9 +1,24 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { execSync } from 'node:child_process'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// 배포 확인용 버전: 커밋 해시(Vercel 이면 VERCEL_GIT_COMMIT_SHA, 로컬이면 git) + 빌드 시각(한국 시간)
+function gitSha() {
+  const sha = process.env.VERCEL_GIT_COMMIT_SHA
+  if (sha) return sha.slice(0, 7)
+  try {
+    return execSync('git rev-parse --short HEAD').toString().trim()
+  } catch {
+    return 'dev'
+  }
+}
+const builtAt = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(5, 16)
+const appVersion = `${gitSha()} · ${builtAt}`
+
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(appVersion) },
   // 구글 지도 키의 리퍼러 허용 목록과 맞추려고 포트를 고정한다. 사용 중이면 다른 포트로 넘어가지 않고 에러를 낸다.
   server: { port: 5173, strictPort: true },
   plugins: [
