@@ -4,6 +4,7 @@ import { distanceKm } from '../lib/geo'
 import { loadMaps } from '../lib/maps'
 import { addPlace, type LivePlace } from '../lib/trip'
 import { Icon } from './Icon'
+import { Skeleton } from './ui/skeleton'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
 
 type Props = { tripId: string; day: number; existing: LivePlace[]; onClose: () => void }
@@ -214,7 +215,7 @@ export function AddPlaceDialog({ tripId, day, existing, onClose }: Props) {
         </form>
 
         <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
-          {busy === 'search' && <p className="py-6 text-center text-sm text-muted">검색 중…</p>}
+          {busy === 'search' && [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[4.25rem] rounded-2xl" />)}
           {error && <p className="rounded-xl bg-brand-soft p-3 text-sm text-brand">{error}</p>}
           {!results &&
             suggestions.map((s) => (

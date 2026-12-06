@@ -20,6 +20,7 @@ import { SettingsDialog } from './components/SettingsDialog'
 import { PlaceDetail } from './components/PlaceDetail'
 import { PlaceRow } from './components/PlaceRow'
 import { Splash } from './components/Splash'
+import { Skeleton } from './components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs'
 import { removePlace, reorder, resolveTrip, shareUrl, useTrip, type LiveDay } from './lib/trip'
 import { isOwner } from './lib/owner'
@@ -102,7 +103,7 @@ export default function App() {
         )}
 
         <BottomSheet onScrollList={followScroll}>
-          {state.status === 'loading' && <p className="p-8 text-center text-sm text-muted">일정을 불러오는 중…</p>}
+          {state.status === 'loading' && <ListSkeleton />}
           {state.status === 'missing' && <Missing />}
           {current && (
             <Tabs
@@ -252,6 +253,28 @@ function DayList({
         </ol>
       </SortableContext>
     </DndContext>
+  )
+}
+
+// 일정을 불러오는 동안: 탭 줄 + 카드 네 장 자리를 실제 목록과 같은 크기로 잡아 둔다.
+function ListSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="일정을 불러오는 중">
+      <div className="flex items-center gap-3 border-b border-line px-5 py-3">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-5 w-12 rounded-full" />
+        ))}
+      </div>
+      <div className="space-y-2 px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+2rem)]">
+        <Skeleton className="mb-3 h-5 w-40" />
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="flex gap-3">
+            <Skeleton className="size-8 shrink-0 rounded-full" />
+            <Skeleton className="mb-2 h-[4.25rem] flex-1 rounded-2xl" />
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 

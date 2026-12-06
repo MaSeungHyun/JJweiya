@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Place } from '../data'
 import { cameraForBounds, type Camera, cameraForPoint, flyTo, stopFly, type Pad, type Size } from '../lib/camera'
 import { loadMaps } from '../lib/maps'
+import { Skeleton } from './ui/skeleton'
 import { resolveDark, useSettingsStore } from '../stores/useSettingsStore'
 
 type Props = {
@@ -172,6 +173,7 @@ export function MapView({ places, selectedId, followId = null, onSelect }: Props
   return (
     <div className="absolute inset-0 bg-card">
       <div ref={box} className="size-full" />
+      {!ready && !error && <Skeleton className="absolute inset-0 rounded-none" />}
       {/* 상태바(시간·배터리)가 지도 위에 투명하게 겹쳐도 글자가 보이도록 위쪽을 살짝 어둡게 한다 */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[calc(env(safe-area-inset-top)+3.5rem)] bg-linear-to-b from-black/40 to-transparent" />
       {error && (

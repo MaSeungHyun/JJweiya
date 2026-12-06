@@ -6,6 +6,7 @@ import { photos } from '../photos'
 import { distanceKm, formatKm } from '../lib/geo'
 import { cn } from '../lib/utils'
 import { Icon } from './Icon'
+import { SmartImage } from './ui/skeleton'
 
 type Props = {
   place: Place
@@ -168,7 +169,9 @@ export function PlaceRow({ place, index, last, selected, prev, editing, onSelect
             </button>
           )}
           {thumb && (
-            <img src={thumb} alt="" loading="lazy" className={cn('size-12 shrink-0 rounded-xl object-cover', !editing && 'ml-3')} />
+            <div className={cn('relative size-12 shrink-0 overflow-hidden rounded-xl', !editing && 'ml-3')}>
+              <SmartImage src={thumb} alt="" loading="lazy" className="size-full object-cover" />
+            </div>
           )}
           <button onClick={onSelect} className={cn('min-w-0 flex-1 py-3 text-left', thumb || editing ? 'px-3' : 'px-4')}>
             <p className="truncate font-semibold">{place.name}</p>

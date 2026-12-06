@@ -160,7 +160,7 @@ export function moveToDay(tripId: string, id: string, day: number, target: LiveP
 // ── 사진 업로드 ────────────────────────────────────────────────────────
 const MAX_SIDE = 1600
 
-/** 큰 원본(수 MB)을 긴 변 1600px 로 줄이고 WebP 로 바꾼다. WebP 를 못 만드는 브라우저(구형 사파리)는 JPEG 로 대신한다. */
+/** 큰 원본(수 MB)을 긴 변 1600px 로 줄이고 WebP 로 바꾼다. WebP 를 못 만드는 브라우저(사파리)는 JPEG 로 대신한다. */
 async function shrink(file: Blob): Promise<Blob> {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
   const r = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height))
@@ -169,14 +169,21 @@ async function shrink(file: Blob): Promise<Blob> {
   canvas.height = Math.round(bmp.height * r)
   canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
   bmp.close()
-  const encode = (type: string, quality: number) =>
-    new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality))
-  // 지원하지 않는 형식을 요청하면 브라우저가 PNG 를 돌려주므로, 결과 형식을 확인한다.
-  const webp = await encode('image/webp', 0.8)
-  if (webp?.type === 'image/webp') return webp
-  const jpeg = await encode('image/jpeg', 0.82)
-  if (!jpeg) throw new Error('사진을 변환하지 못했어요.')
-  return jpeg
+  // WebP 를 못 만드는 브라우저(아이폰 사파리)에서 먼저 시도했다 버리면 큰 PNG 를 한 번 더 만들어 느려지므로, 미리 알아 둔다.
+  const [type, quality] = supportsWebp() ? (['image/webp', 0.8] as const) : (['image/jpeg', 0.82] as const)
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality))
+  if (!blob) throw new Error('사진을 변환하지 못했어요.')
+  return blob
+}
+
+let webpSupport: boolean | undefined
+function supportsWebp() {
+  if (webpSupport === undefined) {
+    const c = document.createElement('canvas')
+    c.width = c.height = 1
+    webpSupport = c.toDataURL('image/webp').startsWith('data:image/webp')
+  }
+  return webpSupport
 }
 
 async function putPhoto(tripId: string, placeId: string, blob: Blob) {

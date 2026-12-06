@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Photo } from '../photos'
 import { Icon } from './Icon'
+import { SmartImage } from './ui/skeleton'
 
 // 추천 구도 사진 목록. 누르면 화면 가득 크게 보고, 옆으로 넘겨 다음 사진을 본다.
 export function PhotoGallery({
@@ -38,9 +39,9 @@ export function PhotoGallery({
             <button
               onClick={() => setOpen(i)}
               aria-label={`${name} 사진 ${i + 1} 크게 보기`}
-              className="block size-32 overflow-hidden rounded-xl bg-card ring-1 ring-line active:scale-[0.97]"
+              className="relative block size-32 overflow-hidden rounded-xl bg-card ring-1 ring-line active:scale-[0.97]"
             >
-              <img src={ph.src} alt="" loading="lazy" className="size-full object-cover" />
+              <SmartImage src={ph.src} alt="" loading="lazy" className="size-full object-cover" />
             </button>
             {onRemove && (
               <button

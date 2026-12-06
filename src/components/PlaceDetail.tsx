@@ -6,6 +6,8 @@ import { photos } from '../photos'
 import { Icon } from './Icon'
 import { PasswordDialog } from './PasswordDialog'
 import { PhotoGallery } from './PhotoGallery'
+import { CircleProgress } from './ui/circle-progress'
+import { SmartImage } from './ui/skeleton'
 
 // 화면을 꽉 채우는 상세. 위쪽은 1:1 사진이고 아래로 갈수록 배경색으로 녹아든다.
 export function PlaceDetail({
@@ -26,6 +28,8 @@ export function PlaceDetail({
   const hero = place.image ?? all[0]?.src
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(0)
+  const [total, setTotal] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [askPassword, setAskPassword] = useState(false)
   const [editingPhotos, setEditingPhotos] = useState(false)
@@ -38,10 +42,22 @@ export function PlaceDetail({
 
   async function upload(files: FileList | null) {
     if (!files?.length) return
+    const list = Array.from(files)
     setBusy(true)
     setError(null)
+    setDone(0)
+    setTotal(list.length)
     try {
-      for (const f of Array.from(files)) await uploadPlacePhoto(tripId, place.id, f)
+      // 한 장씩 차례로 올리면 오래 걸려서, 동시에 3장까지 올린다.
+      let next = 0
+      await Promise.all(
+        Array.from({ length: Math.min(3, list.length) }, async () => {
+          while (next < list.length) {
+            await uploadPlacePhoto(tripId, place.id, list[next++])
+            setDone((n) => n + 1)
+          }
+        }),
+      )
     } catch (e) {
       setError(e instanceof Error ? e.message : '사진을 올리지 못했어요.')
     } finally {
@@ -56,7 +72,7 @@ export function PlaceDetail({
     >
       <div className="relative aspect-square max-h-[55%] w-full shrink-0 overflow-hidden bg-brand-soft">
         {hero ? (
-          <img src={hero} alt={place.name} className="size-full object-cover object-[50%_35%]" />
+          <SmartImage src={hero} alt={place.name} className="size-full object-cover object-[50%_35%]" />
         ) : (
           <div className="flex size-full items-center justify-center text-brand/50">
             <Icon name="image" className="size-14" strokeWidth={1.25} />
@@ -124,8 +140,19 @@ export function PlaceDetail({
                       disabled={busy}
                       className="flex size-32 flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-line text-sm font-semibold text-brand active:bg-brand-soft disabled:opacity-60"
                     >
-                      <Icon name="plus" />
-                      {busy ? '올리는 중…' : '사진 추가'}
+                      {busy ? (
+                        <>
+                          <CircleProgress value={done} max={total}>
+                            {done}/{total}
+                          </CircleProgress>
+                          올리는 중
+                        </>
+                      ) : (
+                        <>
+                          <Icon name="plus" />
+                          사진 추가
+                        </>
+                      )}
                     </button>
                   </>
                 )
