@@ -4,6 +4,8 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  // 구글 지도 키의 리퍼러 허용 목록과 맞추려고 포트를 고정한다. 사용 중이면 다른 포트로 넘어가지 않고 에러를 낸다.
+  server: { port: 5173, strictPort: true },
   plugins: [
     react(),
     tailwindcss(),
