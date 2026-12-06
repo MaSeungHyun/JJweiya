@@ -63,6 +63,7 @@ export function PlaceDetail({
           </div>
         )}
         <div className="absolute inset-0 bg-linear-to-b from-transparent via-transparent to-background" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[calc(env(safe-area-inset-top)+3.5rem)] bg-linear-to-b from-black/40 to-transparent" />
         <button
           onClick={onBack}
           aria-label="뒤로"
