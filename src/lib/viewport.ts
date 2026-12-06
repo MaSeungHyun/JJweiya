@@ -16,11 +16,7 @@ export function usePinViewport(shell: RefObject<HTMLElement | null>) {
   useEffect(() => {
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
 
-    // iOS 설치형 앱은 레이아웃 높이(innerHeight)를 화면보다 상태바만큼 짧게 주고도 배경은 맨 위부터 그린다.
-    // 그러면 아래가 그만큼 칠해지지 않고 검게 남는다. 이럴 때는 기기 화면 높이로 직접 맞춘다.
-    // 켤 때마다 innerHeight 가 짧게(상태바만큼) 잡힐 때도, 정상으로 잡힐 때도 있다. 짧게 잡히면 viewport 메타를 잠깐 바꿨다 되돌려
-    // 웹뷰가 뷰포트를 다시 계산하게 한다. 무한 반복을 막으려고 켠 뒤 몇 번만 시도한다.
-    let nudges = 0
+    // 진단용: innerHeight 가 언제 어떻게 바뀌는지 남긴다.
     const t0 = performance.now()
     const log = (window.__vh ??= [])
     const note = () => {
@@ -28,37 +24,19 @@ export function usePinViewport(shell: RefObject<HTMLElement | null>) {
       if (last?.startsWith(`${window.innerHeight}@`)) return
       log.push(`${window.innerHeight}@${Math.round(performance.now() - t0)}`)
     }
-    const nudge = () => {
-      const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]')
-      if (!meta || nudges >= 4) return
-      nudges++
-      const content = meta.content
-      meta.content = content.replace('viewport-fit=cover', 'viewport-fit=auto')
-      requestAnimationFrame(() => {
-        meta.content = content
-      })
-    }
 
-    const fit = () => {
+    // #root 아래쪽 중 툴바(사파리)·키보드에 가려 안 보이는 높이. 떠 있는 버튼과 다이얼로그를 그만큼 올린다.
+    const measure = () => {
       note()
-      const root = document.documentElement
-      const standalone =
-        (navigator as Navigator & { standalone?: boolean }).standalone === true ||
-        matchMedia('(display-mode: standalone)').matches
-      const portrait = window.innerHeight > window.innerWidth
-      const gap = screen.height - window.innerHeight
-      if (standalone && portrait && gap > 0 && gap < 100) {
-        nudge()
-        root.style.setProperty('--app-h', `${screen.height}px`)
-        root.dataset.tall = ''
-      } else {
-        root.style.removeProperty('--app-h')
-        delete root.dataset.tall
-      }
+      const root = document.getElementById('root')
+      const vv = window.visualViewport
+      if (!root) return
+      const visibleBottom = vv ? vv.offsetTop + vv.height : window.innerHeight
+      const hidden = Math.max(0, Math.round(root.getBoundingClientRect().bottom - visibleBottom))
+      document.documentElement.style.setProperty('--obscured-bottom', `${hidden}px`)
     }
 
     const pin = () => {
-      fit()
       window.scrollTo(0, 0)
       document.documentElement.scrollTop = 0
       document.body.scrollTop = 0
@@ -66,6 +44,7 @@ export function usePinViewport(shell: RefObject<HTMLElement | null>) {
         shell.current.style.transform = ''
         shell.current.scrollTop = 0
       }
+      measure()
     }
 
     let x = 0

@@ -81,7 +81,7 @@ function Lightbox({ photos, start, onClose }: { photos: Photo[]; start: number; 
   }, [onClose])
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="사진 크게 보기" className="fixed inset-0 z-[70] flex flex-col overflow-hidden overscroll-none bg-black">
+    <div role="dialog" aria-modal="true" aria-label="사진 크게 보기" className="absolute inset-0 z-[70] flex flex-col overflow-hidden overscroll-none bg-black">
       <div className="flex items-center justify-between px-4 pt-[max(0.75rem,var(--safe-area-top))] pb-2 text-white min-[820px]:pt-12">
         <span className="text-sm font-semibold">
           {index + 1} / {photos.length}
@@ -105,7 +105,7 @@ function Lightbox({ photos, start, onClose }: { photos: Photo[]; start: number; 
           </div>
         ))}
       </div>
-      <div className="pb-[max(1.5rem,var(--safe-area-bottom))]" />
+      <div className="pb-[calc(max(1.5rem,var(--safe-area-bottom))+var(--obscured-bottom))]" />
     </div>
   )
 }

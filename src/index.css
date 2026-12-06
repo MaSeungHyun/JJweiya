@@ -47,19 +47,40 @@
   --safe-area-left: 0px;
 }
 
-/* 문서 자체는 화면 높이를 넘지 않는다. 100vh / 100lvh 로 키우면 설치한 앱이
-   상태바만큼 길어져, 켤 때부터 전체가 스크롤된 채로 열린다. */
+/* 레이아웃: 문서는 position: fixed 가 아니라 일반 흐름이고, #root 가 화면 크기의 상자다. 화면 레이어는 모두 그 안의 absolute 다.
+   - iOS 26 사파리 탭은 불투명한 fixed 레이어를 떠 있는 툴바 경계에서 잘라 내고, 일반 문서 내용만 툴바 밑까지 그린다.
+     그래서 #root 를 툴바가 접힌 높이(100lvh)로 두어 지도·시트가 툴바 밑까지 이어지게 한다.
+   - 설치한 앱(black-translucent + viewport-fit=cover)은 켤 때 높이를 상태바만큼 짧게 잡는 iOS 버그가 있다.
+     html·body 를 100vh 로 두면 곧바로 전체 높이로 다시 잡힌다(github.com/LivingSparks10/ios-pwa-status-bar-gap).
+   문서가 화면보다 조금 길어질 수 있지만 viewport.ts 가 스크롤을 0 에 묶어 둔다.
+   --obscured-bottom: #root 아래쪽 중 툴바·키보드에 가려 안 보이는 높이(viewport.ts 가 잰다). 떠 있는 버튼과 목록 끝 여백에 더한다. */
+:root {
+  --obscured-bottom: 0px;
+}
+
+/* html·body 에 overflow: hidden 을 두지 않는다. 그러면 body 높이(보이는 영역)에서 잘려 툴바 밑이 그려지지 않는다.
+   스크롤은 viewport.ts 가 막는다. */
 html,
-body,
-#root {
-  position: fixed;
-  inset: 0;
+body {
   width: 100%;
-  height: 100%;
   margin: 0;
+  overscroll-behavior: none;
+}
+
+#root {
+  position: relative;
+  width: 100%;
+  height: 100lvh;
   overflow: hidden;
   overflow: clip;
-  overscroll-behavior: none;
+}
+
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html,
+  body,
+  #root {
+    height: 100vh;
+  }
 }
 
 /* hidden 은 스크롤 상자를 만들어, 접힌 시트가 화면 아래로 나가면 껍데기 전체가 스크롤된다.
@@ -68,20 +89,6 @@ body,
 .scroll-lock {
   overflow: hidden;
   overflow: clip;
-}
-
-/* iOS 설치형 앱이 레이아웃 높이를 짧게 줄 때(viewport.ts 가 html[data-tall] 과 --app-h 를 정한다) 기기 화면 높이로 늘린다.
-   화면 전체를 덮는 fixed 레이어와, 아래에 붙는 다이얼로그도 같은 만큼 내린다. */
-html[data-tall],
-html[data-tall] body,
-html[data-tall] #root,
-html[data-tall] .app-shell,
-html[data-tall] .fixed.inset-0 {
-  height: var(--app-h);
-}
-
-html[data-tall] .fixed.bottom-0 {
-  bottom: calc(100% - var(--app-h));
 }
 
 @media (display-mode: standalone), (display-mode: fullscreen) {

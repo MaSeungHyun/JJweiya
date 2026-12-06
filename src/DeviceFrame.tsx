@@ -7,7 +7,7 @@ export default function DeviceFrame({ children }: { children: ReactNode }) {
   const [frame, setFrame] = useState<HTMLElement | null>(null)
   return (
     <div className="scroll-lock h-full w-full overscroll-none min-[820px]:flex min-[820px]:items-center min-[820px]:justify-center min-[820px]:bg-neutral-200 min-[820px]:p-6">
-      <div ref={setFrame} className="scroll-lock relative min-[820px]:h-[min(844px,calc(100dvh-3rem))] min-[820px]:w-[390px] min-[820px]:transform-gpu min-[820px]:rounded-[3rem] min-[820px]:border-10 min-[820px]:border-neutral-900 min-[820px]:bg-white min-[820px]:shadow-2xl">
+      <div ref={setFrame} className="scroll-lock relative h-full min-[820px]:h-[min(844px,calc(100dvh-3rem))] min-[820px]:w-[390px] min-[820px]:transform-gpu min-[820px]:rounded-[3rem] min-[820px]:border-10 min-[820px]:border-neutral-900 min-[820px]:bg-white min-[820px]:shadow-2xl">
         <div
           aria-hidden
           className="pointer-events-none absolute top-2.5 left-1/2 z-50 hidden h-7 w-24 -translate-x-1/2 rounded-full bg-neutral-900 min-[820px]:block"

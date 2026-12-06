@@ -100,8 +100,9 @@ export default function App() {
 
   return (
     <DeviceFrame>
-      {/* 메인 셸: 화면 전체를 fixed inset-0 로 채운다(vh/lvh/innerHeight 계산 없음). 지도·시트 배경은 끝까지, 버튼과 시트 안쪽 여백만 safe area 변수로 띄운다. */}
-      <main ref={shellRef} className="app-shell fixed inset-0 mx-auto max-w-md overscroll-none bg-card">
+      {/* 메인 셸: #root(화면 크기 상자)를 absolute inset-0 로 채운다. fixed 는 iOS 26 사파리 툴바·설치형 앱 하단에서 잘려서 쓰지 않는다.
+          지도·시트 배경은 끝까지, 버튼과 목록 끝 여백만 safe area·--obscured-bottom 만큼 띄운다. */}
+      <main ref={shellRef} className="app-shell absolute inset-0 mx-auto max-w-md overscroll-none bg-card">
       <div className="scroll-lock absolute inset-0 bg-card">
         <MapView
           key={dark ? 'dark' : 'light'}
@@ -148,7 +149,7 @@ export default function App() {
                 <TabsContent
                   key={d.day}
                   value={String(d.day)}
-                  className="px-5 pt-4 pb-24"
+                  className="px-5 pt-4 pb-[calc(6rem+var(--obscured-bottom))]"
                 >
                   <div className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold text-muted">
                     <p className="truncate">{d.title}</p>
@@ -190,7 +191,7 @@ export default function App() {
           </BottomSheet>
         )}
         {canEdit && (
-          <div className="pointer-events-auto absolute right-4 bottom-[max(1rem,var(--safe-area-bottom))] z-30 flex items-center gap-2">
+          <div className="pointer-events-auto absolute right-4 bottom-[calc(max(1rem,var(--safe-area-bottom))+var(--obscured-bottom))] z-30 flex items-center gap-2">
             {editing && (
               <button
                 onClick={() => setAdding(true)}
