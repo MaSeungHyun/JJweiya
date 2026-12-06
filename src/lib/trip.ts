@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore'
 import { useEffect, useMemo, useState } from 'react'
 import type { Place } from '../data'
+import { photos } from '../photos'
 import { seedDays } from '../seed'
 import { stations as seedStations } from '../stations'
 import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage'
@@ -161,7 +162,7 @@ export function moveToDay(tripId: string, id: string, day: number, target: LiveP
 const MAX_SIDE = 1600
 
 /** 큰 원본(수 MB)을 긴 변 1600px 로 줄이고 WebP 로 바꾼다. WebP 를 못 만드는 브라우저(구형 사파리)는 JPEG 로 대신한다. */
-async function shrink(file: File): Promise<Blob> {
+async function shrink(file: Blob): Promise<Blob> {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
   const r = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height))
   const canvas = document.createElement('canvas')
@@ -179,17 +180,54 @@ async function shrink(file: File): Promise<Blob> {
   return jpeg
 }
 
+async function putPhoto(tripId: string, placeId: string, blob: Blob) {
+  if (!storage) throw new Error('사진 저장소가 설정되지 않았어요.')
+  const ext = blob.type === 'image/webp' ? 'webp' : 'jpg'
+  const path = `trips/${tripId}/places/${placeId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
+  const fileRef = ref(storage, path)
+  await uploadBytes(fileRef, blob, { contentType: blob.type })
+  return { src: await getDownloadURL(fileRef), path, at: Date.now() }
+}
+
 /** 사진을 줄여 Storage 에 올리고, 장소 문서의 userPhotos 에 주소를 붙인다. 연결이 있어야 한다. */
 export async function uploadPlacePhoto(tripId: string, placeId: string, file: File) {
-  if (!db || !storage) throw new Error('사진 저장소가 설정되지 않았어요.')
+  if (!db) throw new Error('사진 저장소가 설정되지 않았어요.')
   const blob = await shrink(file).catch(() => {
     throw new Error('이 사진 형식은 올릴 수 없어요. JPG 나 PNG 로 해 주세요.')
   })
-  const path = `trips/${tripId}/places/${placeId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`
-  const fileRef = ref(storage, path)
-  await uploadBytes(fileRef, blob, { contentType: blob.type })
-  const src = await getDownloadURL(fileRef)
-  await updateDoc(doc(db, 'trips', tripId, 'places', placeId), { userPhotos: arrayUnion({ src, path, at: Date.now() }) })
+  const photo = await putPhoto(tripId, placeId, blob)
+  await updateDoc(doc(db, 'trips', tripId, 'places', placeId), { userPhotos: arrayUnion(photo) })
+}
+
+type Job = { placeId: string; src: string }
+function defaultPhotoJobs(places: Place[]): Job[] {
+  return places.flatMap((p) =>
+    (photos[p.id] ?? []).filter((ph) => !p.hiddenPhotos?.includes(ph.src)).map((ph) => ({ placeId: p.id, src: ph.src })),
+  )
+}
+
+/** 아직 Firebase 로 옮기지 않은 기본 사진 수 */
+export const countDefaultPhotos = (places: Place[]) => defaultPhotoJobs(places).length
+
+/**
+ * 저장소(public/photos)의 기본 사진을 WebP 로 줄여 Storage 에 올리고, 원본은 "가림" 처리한다. 원본 파일은 그대로 둔다.
+ * 사진 한 장마다 올리고 → 문서에 반영하므로, 중간에 끊겨도 다시 하면 남은 것만 이어서 옮긴다.
+ */
+export async function migrateDefaultPhotos(tripId: string, places: Place[], onProgress: (done: number, total: number) => void) {
+  if (!db) throw new Error('사진 저장소가 설정되지 않았어요.')
+  const jobs = defaultPhotoJobs(places)
+  onProgress(0, jobs.length)
+  let done = 0
+  for (const j of jobs) {
+    const res = await fetch(j.src)
+    if (!res.ok) throw new Error(`${j.src} 를 불러오지 못했어요.`)
+    const photo = await putPhoto(tripId, j.placeId, await shrink(await res.blob()))
+    await updateDoc(doc(db, 'trips', tripId, 'places', j.placeId), {
+      userPhotos: arrayUnion(photo),
+      hiddenPhotos: arrayUnion(j.src),
+    })
+    onProgress(++done, jobs.length)
+  }
 }
 
 /** 기본(파일) 사진은 지울 수 없으니 장소 문서에 "가림" 표시를 남긴다. */

@@ -174,7 +174,12 @@ export default function App() {
         )}
       </div>
 
-      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <SettingsDialog
+          onClose={() => setSettingsOpen(false)}
+          tripId={trip.tripId}
+          places={allPlaces}
+          canMigrate={canEdit && storageEnabled}
+        />}
       {askPassword && (
         <PasswordDialog
           onClose={() => setAskPassword(false)}
