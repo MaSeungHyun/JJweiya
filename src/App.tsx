@@ -21,11 +21,10 @@ import { PlaceDetail } from './components/PlaceDetail'
 import { PlaceRow } from './components/PlaceRow'
 import { Splash } from './components/Splash'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs'
-import { reorder, resolveTrip, shareUrl, useTrip, type LiveDay } from './lib/trip'
+import { removePlace, reorder, resolveTrip, shareUrl, useTrip, type LiveDay } from './lib/trip'
 import { isOwner } from './lib/owner'
 import { storageEnabled } from './lib/firebase'
 import { useSettings } from './lib/settings'
-import { cn } from './lib/utils'
 
 const trip = resolveTrip()
 
@@ -148,30 +147,30 @@ export default function App() {
                     onOpen={setDetailId}
                     onEdit={setEditId}
                   />
-                  {editing && (
-                    <button
-                      onClick={() => setAdding(true)}
-                      className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-line py-3.5 text-sm font-semibold text-brand active:bg-brand-soft"
-                    >
-                      <Icon name="plus" className="size-4" />
-                      장소 추가
-                    </button>
-                  )}
                 </TabsContent>
               ))}
             </Tabs>
           )}
         </BottomSheet>
         {canEdit && (
-          <button
-            onClick={() => (editing || isOwner() ? setEditing((v) => !v) : setAskPassword(true))}
-            className={cn(
-              'absolute right-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-30 flex items-center gap-1.5 rounded-full bg-brand px-4 py-3 text-sm font-semibold text-white shadow-lg transition active:scale-95',
+          <div className="absolute right-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-30 flex items-center gap-2">
+            {editing && (
+              <button
+                onClick={() => setAdding(true)}
+                className="flex items-center gap-1.5 rounded-full bg-background px-4 py-3 text-sm font-semibold text-brand shadow-lg ring-1 ring-brand/40 transition active:scale-95"
+              >
+                <Icon name="plus" className="size-4" />
+                추가
+              </button>
             )}
-          >
-            <Icon name={editing ? 'check' : 'pencil'} className="size-4" />
-            {editing ? '완료' : '편집'}
-          </button>
+            <button
+              onClick={() => (editing || isOwner() ? setEditing((v) => !v) : setAskPassword(true))}
+              className="flex items-center gap-1.5 rounded-full bg-brand px-4 py-3 text-sm font-semibold text-white shadow-lg transition active:scale-95"
+            >
+              <Icon name={editing ? 'check' : 'pencil'} className="size-4" />
+              {editing ? '완료' : '편집'}
+            </button>
+          </div>
         )}
       </div>
 
@@ -247,6 +246,7 @@ function DayList({
               onSelect={() => onSelect(p.id)}
               onOpen={() => onOpen(p.id)}
               onEdit={() => onEdit(p.id)}
+              onDelete={() => removePlace(tripId, p.id)}
             />
           ))}
         </ol>

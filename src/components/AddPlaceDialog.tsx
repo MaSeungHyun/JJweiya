@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Station } from '../data'
 import { distanceKm } from '../lib/geo'
 import { loadMaps } from '../lib/maps'
@@ -19,7 +19,7 @@ async function searchPlaces(text: string): Promise<Result[]> {
   const { Place } = (await google.maps.importLibrary('places')) as google.maps.PlacesLibrary
   const { places } = await Place.searchByText({
     textQuery: text,
-    fields: ['id', 'displayName', 'formattedAddress', 'location', 'types'],
+    fields: FIELDS,
     language: 'ko',
     region: 'jp',
     maxResultCount: 6,
@@ -30,6 +30,49 @@ async function searchPlaces(text: string): Promise<Result[]> {
       ? [{ id: p.id, name: p.displayName, address: p.formattedAddress ?? '', lat: p.location.lat(), lng: p.location.lng(), types: p.types ?? [] }]
       : [],
   )
+}
+
+const FIELDS = ['id', 'displayName', 'formattedAddress', 'location', 'types']
+
+// 입력하는 동안 뜨는 자동완성 후보. 후보를 고르면 같은 세션 토큰으로 상세를 받아 한 세션으로 묶는다.
+type Suggestion = { key: string; main: string; sub: string; prediction: google.maps.places.PlacePrediction }
+
+async function suggest(text: string, token: google.maps.places.AutocompleteSessionToken): Promise<Suggestion[]> {
+  await loadMaps()
+  const { AutocompleteSuggestion } = (await google.maps.importLibrary('places')) as google.maps.PlacesLibrary
+  const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
+    input: text,
+    sessionToken: token,
+    locationBias: TOKYO,
+    language: 'ko',
+    region: 'jp',
+  })
+  return suggestions.flatMap((s) =>
+    s.placePrediction
+      ? [
+          {
+            key: s.placePrediction.placeId,
+            main: s.placePrediction.mainText?.text ?? s.placePrediction.text.text,
+            sub: s.placePrediction.secondaryText?.text ?? '',
+            prediction: s.placePrediction,
+          },
+        ]
+      : [],
+  )
+}
+
+async function resolveSuggestion(s: Suggestion): Promise<Result> {
+  const place = s.prediction.toPlace()
+  await place.fetchFields({ fields: FIELDS })
+  if (!place.location) throw new Error('이 장소의 위치를 알 수 없어요.')
+  return {
+    id: place.id,
+    name: place.displayName ?? s.main,
+    address: place.formattedAddress ?? s.sub,
+    lat: place.location.lat(),
+    lng: place.location.lng(),
+    types: place.types ?? [],
+  }
 }
 
 // 가까운 역 2곳. 도보 시간은 직선 거리로 어림한 값이다.
@@ -62,9 +105,47 @@ export function AddPlaceDialog({ tripId, day, existing, onClose }: Props) {
   const [results, setResults] = useState<Result[] | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
+  const token = useRef<google.maps.places.AutocompleteSessionToken | null>(null)
+  const seq = useRef(0)
+
+  // 입력이 멈춘 뒤에만, 두 글자 이상일 때만 후보를 요청한다. (요청 수를 줄여 과금을 아낀다)
+  useEffect(() => {
+    const q = text.trim()
+    const mine = ++seq.current
+    if (q.length < 2) {
+      setSuggestions([])
+      return
+    }
+    const t = setTimeout(async () => {
+      try {
+        await loadMaps()
+        const { AutocompleteSessionToken } = (await google.maps.importLibrary('places')) as google.maps.PlacesLibrary
+        token.current ??= new AutocompleteSessionToken()
+        const found = await suggest(q, token.current)
+        if (mine === seq.current) setSuggestions(found)
+      } catch {
+        if (mine === seq.current) setSuggestions([]) // 후보가 안 떠도 검색 버튼은 쓸 수 있다
+      }
+    }, 350)
+    return () => clearTimeout(t)
+  }, [text])
+
+  async function pickSuggestion(s: Suggestion) {
+    setBusy(s.key)
+    setError(null)
+    try {
+      await pick(await resolveSuggestion(s))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '추가하지 못했어요.')
+      setBusy(null)
+    }
+  }
 
   async function search() {
     if (!text.trim()) return
+    seq.current++ // 늦게 도착한 자동완성이 검색 결과를 덮지 않게 한다
+    setSuggestions([])
     setBusy('search')
     setError(null)
     try {
@@ -118,7 +199,10 @@ export function AddPlaceDialog({ tripId, day, existing, onClose }: Props) {
           <input
             autoFocus
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value)
+              setResults(null)
+            }}
             placeholder="장소나 가게 이름 (예: 이치란 시부야)"
             className="min-w-0 flex-1 rounded-xl bg-card px-3.5 py-2.5 text-sm ring-1 ring-line outline-none focus:ring-2 focus:ring-brand"
           />
@@ -130,6 +214,22 @@ export function AddPlaceDialog({ tripId, day, existing, onClose }: Props) {
         <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
           {busy === 'search' && <p className="py-6 text-center text-sm text-muted">검색 중…</p>}
           {error && <p className="rounded-xl bg-brand-soft p-3 text-sm text-brand">{error}</p>}
+          {!results &&
+            suggestions.map((s) => (
+              <button
+                key={s.key}
+                onClick={() => pickSuggestion(s)}
+                disabled={busy !== null}
+                className="flex w-full items-center gap-3 rounded-2xl bg-card p-3.5 text-left ring-1 ring-line active:scale-[0.99] disabled:opacity-60"
+              >
+                <Icon name="map-pin" className="text-brand" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{s.main}</span>
+                  <span className="block truncate text-xs text-muted">{s.sub}</span>
+                </span>
+                <span className="shrink-0 text-xs font-semibold text-brand">{busy === s.key ? '추가 중…' : '추가'}</span>
+              </button>
+            ))}
           {results?.length === 0 && <p className="py-6 text-center text-sm text-muted">검색 결과가 없어요.</p>}
           {results?.map((r) => (
             <button

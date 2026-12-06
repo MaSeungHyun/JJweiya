@@ -106,3 +106,12 @@ body {
     animation-delay: 0ms !important;
   }
 }
+
+/* iOS 사파리는 글자 크기가 16px 보다 작은 입력칸에 포커스가 가면 화면을 확대한다. 터치 기기에서는 16px 로 맞춘다. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}

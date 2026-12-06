@@ -1,5 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { useEffect, useRef, useState } from 'react'
 import { directionsUrl, type Place } from '../data'
 import { photos } from '../photos'
 import { distanceKm, formatKm } from '../lib/geo'
@@ -18,10 +19,26 @@ type Props = {
   onSelect: () => void
   onOpen: () => void
   onEdit: () => void
+  /** 편집 모드에서 카드를 왼쪽으로 밀면 나오는 삭제 버튼 */
+  onDelete: () => void
 }
 
+const DELETE_W = 80 // 삭제 버튼 너비(px)
+const GAP = 8 // 카드와 삭제 버튼 사이 간격(px)
+const OPEN = DELETE_W + GAP // 열렸을 때 카드가 밀려나는 거리
+
 // 바텀시트의 한 줄. 누르면 지도에서 강조하고, 오른쪽 화살표는 상세로 이동한다.
-export function PlaceRow({ place, index, last, selected, prev, editing, onSelect, onOpen, onEdit }: Props) {
+export function PlaceRow({ place, index, last, selected, prev, editing, onSelect, onOpen, onEdit, onDelete }: Props) {
+  // 왼쪽 스와이프: dx 는 손가락을 따라 움직이는 거리, open 이면 삭제 버튼이 열린 채로 멈춘다.
+  const [open, setOpen] = useState(false)
+  const [dx, setDx] = useState<number | null>(null)
+  const drag = useRef<{ x: number; y: number; axis: 'x' | 'y' | null; id: number } | null>(null)
+  const swiped = useRef(false)
+  useEffect(() => {
+    if (!editing) setOpen(false)
+  }, [editing])
+  const offset = dx ?? (open ? OPEN : 0)
+
   const near = place.stations?.[0]
   const thumb = place.image ?? photos[place.id]?.[0]?.src
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
@@ -82,9 +99,60 @@ export function PlaceRow({ place, index, last, selected, prev, editing, onSelect
           </span>
           {!last && !editing && <span className="mt-1 w-px flex-1 border-l border-dashed border-line" />}
         </div>
+        <div className="relative mb-2 min-w-0 flex-1">
+          <button
+            onClick={onDelete}
+            tabIndex={open ? 0 : -1}
+            aria-label={`${place.name} 삭제`}
+            style={{ width: DELETE_W, opacity: offset > 0 ? 1 : 0 }}
+            className="absolute inset-y-0 right-0 flex items-center justify-center gap-1 rounded-2xl bg-brand text-sm font-semibold text-white"
+          >
+            <Icon name="trash" className="size-4" />
+            삭제
+          </button>
         <div
+          style={{ transform: `translateX(${-offset}px)` }}
+          onPointerDown={(e) => {
+            if (!editing || (e.target as HTMLElement).closest('[aria-label$="순서 바꾸기"]')) return
+            drag.current = { x: e.clientX, y: e.clientY, axis: null, id: e.pointerId }
+            swiped.current = false
+          }}
+          onPointerMove={(e) => {
+            const d = drag.current
+            if (!d || d.id !== e.pointerId) return
+            const mx = e.clientX - d.x
+            if (!d.axis) {
+              if (Math.abs(mx) < 8 && Math.abs(e.clientY - d.y) < 8) return
+              d.axis = Math.abs(mx) > Math.abs(e.clientY - d.y) ? 'x' : 'y'
+              if (d.axis === 'x') e.currentTarget.setPointerCapture(e.pointerId)
+            }
+            if (d.axis === 'x') setDx(Math.min(OPEN, Math.max(0, (open ? OPEN : 0) - mx)))
+          }}
+          onPointerUp={() => {
+            const d = drag.current
+            drag.current = null
+            if (d?.axis !== 'x') return
+            swiped.current = true
+            setOpen((dx ?? 0) > OPEN / 2)
+            setDx(null)
+          }}
+          onPointerCancel={() => {
+            drag.current = null
+            setDx(null)
+          }}
+          onClickCapture={(e) => {
+            // 밀고 난 뒤의 click 이나, 열려 있을 때의 탭은 카드를 닫기만 한다
+            if (swiped.current || open) {
+              e.stopPropagation()
+              e.preventDefault()
+              if (!swiped.current) setOpen(false)
+              swiped.current = false
+            }
+          }}
           className={cn(
-            'mb-2 flex min-w-0 flex-1 items-center rounded-2xl ring-1 transition',
+            'relative flex items-center rounded-2xl ring-1',
+            dx === null && 'transition-transform duration-200',
+            editing && 'touch-pan-y',
             selected ? 'bg-brand-soft ring-brand/40' : 'bg-card ring-line',
           )}
         >
@@ -119,6 +187,7 @@ export function PlaceRow({ place, index, last, selected, prev, editing, onSelect
           >
             <Icon name={editing ? 'pencil' : 'chevron-right'} className={editing ? 'size-4' : undefined} />
           </button>
+        </div>
         </div>
       </div>
     </li>
