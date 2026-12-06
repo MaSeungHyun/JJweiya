@@ -15,11 +15,13 @@ import { BottomSheet } from './components/BottomSheet'
 import { EditPlaceDialog } from './components/EditPlaceDialog'
 import { Icon } from './components/Icon'
 import { MapView } from './components/MapView'
+import { PasswordDialog } from './components/PasswordDialog'
 import { PlaceDetail } from './components/PlaceDetail'
 import { PlaceRow } from './components/PlaceRow'
 import { Splash } from './components/Splash'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs'
 import { reorder, resolveTrip, shareUrl, useTrip, type LiveDay } from './lib/trip'
+import { isOwner } from './lib/owner'
 import { cn } from './lib/utils'
 
 const trip = resolveTrip()
@@ -33,6 +35,7 @@ export default function App() {
   const [editId, setEditId] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [askPassword, setAskPassword] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
   const { days } = state
@@ -133,7 +136,7 @@ export default function App() {
         </BottomSheet>
         {canEdit && (
           <button
-            onClick={() => setEditing((v) => !v)}
+            onClick={() => (editing || isOwner() ? setEditing((v) => !v) : setAskPassword(true))}
             className={cn(
               'absolute right-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-30 flex items-center gap-1.5 rounded-full px-4 py-3 text-sm font-semibold shadow-lg transition active:scale-95',
               editing ? 'bg-brand text-white' : 'bg-card text-foreground ring-1 ring-line',
@@ -145,6 +148,15 @@ export default function App() {
         )}
       </div>
 
+      {askPassword && (
+        <PasswordDialog
+          onClose={() => setAskPassword(false)}
+          onSuccess={() => {
+            setAskPassword(false)
+            setEditing(true)
+          }}
+        />
+      )}
       {detail && <PlaceDetail place={detail} onBack={() => setDetailId(null)} />}
       {editPlace && <EditPlaceDialog tripId={trip.tripId} place={editPlace} days={days} onClose={() => setEditId(null)} />}
       {adding && current && (
