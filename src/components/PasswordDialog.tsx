@@ -10,7 +10,7 @@ export function PasswordDialog({ onSuccess, onClose }: { onSuccess: () => void; 
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <form
-          className="px-5 pt-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"
+          className="px-5 pt-5 pb-[1.25rem]"
           onSubmit={(e) => {
             e.preventDefault()
             if (loginOwner(value)) onSuccess()

@@ -40,7 +40,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
-        <div className="px-5 pt-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+        <div className="px-5 pt-5 pb-[1.25rem]">
           <DialogTitle className="text-lg font-bold">설정</DialogTitle>
           <DialogDescription className="sr-only">화면 테마와 지도 이동 애니메이션을 설정합니다.</DialogDescription>
           <div className="mt-2 divide-y divide-line">

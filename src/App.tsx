@@ -128,7 +128,7 @@ export default function App() {
                 <TabsContent
                   key={d.day}
                   value={String(d.day)}
-                  className="px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+6rem)]"
+                  className="px-5 pt-4 pb-[6rem]"
                 >
                   <div className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold text-muted">
                     <p className="truncate">{d.title}</p>
@@ -154,7 +154,7 @@ export default function App() {
           )}
         </BottomSheet>
         {canEdit && (
-          <div className="pointer-events-auto absolute right-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-30 flex items-center gap-2">
+          <div className="pointer-events-auto absolute right-4 bottom-[1rem] z-30 flex items-center gap-2">
             {editing && (
               <button
                 onClick={() => setAdding(true)}
@@ -265,7 +265,7 @@ function ListSkeleton() {
           <Skeleton key={i} className="h-5 w-12 rounded-full" />
         ))}
       </div>
-      <div className="space-y-2 px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+2rem)]">
+      <div className="space-y-2 px-5 pt-4 pb-[2rem]">
         <Skeleton className="mb-3 h-5 w-40" />
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="flex gap-3">
