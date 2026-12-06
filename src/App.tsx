@@ -1,0 +1,271 @@
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core'
+import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { useEffect, useState } from 'react'
+import DeviceFrame from './DeviceFrame'
+import { AddPlaceDialog } from './components/AddPlaceDialog'
+import { BottomSheet } from './components/BottomSheet'
+import { EditPlaceDialog } from './components/EditPlaceDialog'
+import { Icon } from './components/Icon'
+import { MapView } from './components/MapView'
+import { PlaceDetail } from './components/PlaceDetail'
+import { PlaceRow } from './components/PlaceRow'
+import { Splash } from './components/Splash'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs'
+import { reorder, resolveTrip, shareUrl, useTrip, type LiveDay } from './lib/trip'
+import { cn } from './lib/utils'
+
+const trip = resolveTrip()
+
+export default function App() {
+  const state = useTrip(trip.tripId, trip.isNew)
+  const [splash, setSplash] = useState(true)
+  const [day, setDay] = useState<number | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [detailId, setDetailId] = useState<string | null>(null)
+  const [editId, setEditId] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [toast, setToast] = useState<string | null>(null)
+
+  const { days } = state
+  const canEdit = state.status === 'ready'
+  const current = days.find((d) => d.day === day) ?? days[0]
+  const allPlaces = days.flatMap((d) => d.places)
+  const detail = allPlaces.find((p) => p.id === detailId) ?? null
+  const editPlace = allPlaces.find((p) => p.id === editId) ?? null
+
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(null), 2200)
+    return () => clearTimeout(t)
+  }, [toast])
+
+  async function share() {
+    const url = shareUrl(trip.tripId)
+    try {
+      if (navigator.share) await navigator.share({ title: '도쿄 여행 일정', url })
+      else {
+        await navigator.clipboard.writeText(url)
+        setToast('링크를 복사했어요. 동행자에게 보내 보세요.')
+      }
+    } catch {
+      /* 공유 창을 닫은 경우 */
+    }
+  }
+
+  return (
+    <DeviceFrame>
+      <div className="relative mx-auto h-dvh max-w-md overflow-hidden bg-background min-[820px]:h-full">
+        <MapView places={current?.places ?? []} selectedId={selectedId} onSelect={setSelectedId} />
+        <TopBar onShare={share} canShare={state.status !== 'local'} />
+        {toast && (
+          <p className="pointer-events-none absolute top-[calc(env(safe-area-inset-top)+4.25rem)] left-1/2 z-30 -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-xs font-semibold whitespace-nowrap text-background shadow-lg min-[820px]:top-24">
+            {toast}
+          </p>
+        )}
+
+        <BottomSheet>
+          {state.status === 'loading' && <p className="p-8 text-center text-sm text-muted">일정을 불러오는 중…</p>}
+          {state.status === 'missing' && <Missing />}
+          {current && (
+            <Tabs
+              value={String(current.day)}
+              onValueChange={(v) => {
+                setDay(Number(v))
+                setSelectedId(null)
+              }}
+            >
+              <div className="sticky top-0 z-10 flex items-center border-b border-line bg-background">
+                <TabsList className="min-w-0 flex-1 border-b-0 px-2">
+                  {days.map((d) => (
+                    <TabsTrigger key={d.day} value={String(d.day)}>
+                      {d.day}일차
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+                {canEdit && (
+                  <button
+                    onClick={() => setEditing((v) => !v)}
+                    className={cn(
+                      'mr-3 flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition',
+                      editing ? 'bg-brand text-white' : 'bg-card text-muted ring-1 ring-line',
+                    )}
+                  >
+                    <Icon name={editing ? 'check' : 'pencil'} className="size-3.5" />
+                    {editing ? '완료' : '편집'}
+                  </button>
+                )}
+              </div>
+
+              {days.map((d) => (
+                <TabsContent
+                  key={d.day}
+                  value={String(d.day)}
+                  className="px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+2rem)]"
+                >
+                  <div className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold text-muted">
+                    <p className="truncate">{d.title}</p>
+                    <Legend />
+                  </div>
+                  {state.status === 'local' && (
+                    <p className="mb-3 rounded-xl bg-card px-3 py-2 text-xs text-muted ring-1 ring-line">
+                      Firebase 설정 전이라 보기 전용이에요. (.env.local 에 설정을 넣어 주세요)
+                    </p>
+                  )}
+                  <DayList
+                    day={d}
+                    tripId={trip.tripId}
+                    editing={editing}
+                    selectedId={selectedId}
+                    onSelect={setSelectedId}
+                    onOpen={setDetailId}
+                    onEdit={setEditId}
+                  />
+                  {editing && (
+                    <button
+                      onClick={() => setAdding(true)}
+                      className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-line py-3.5 text-sm font-semibold text-brand active:bg-brand-soft"
+                    >
+                      <Icon name="plus" className="size-4" />
+                      장소 추가
+                    </button>
+                  )}
+                </TabsContent>
+              ))}
+            </Tabs>
+          )}
+        </BottomSheet>
+      </div>
+
+      {detail && <PlaceDetail place={detail} onBack={() => setDetailId(null)} />}
+      {editPlace && <EditPlaceDialog tripId={trip.tripId} place={editPlace} days={days} onClose={() => setEditId(null)} />}
+      {adding && current && (
+        <AddPlaceDialog tripId={trip.tripId} day={current.day} existing={current.places} onClose={() => setAdding(false)} />
+      )}
+      {splash && <Splash onDone={() => setSplash(false)} />}
+    </DeviceFrame>
+  )
+}
+
+// 한 일차의 목록. 편집 모드에서는 손잡이를 끌어 순서를 바꾼다.
+function DayList({
+  day,
+  tripId,
+  editing,
+  selectedId,
+  onSelect,
+  onOpen,
+  onEdit,
+}: {
+  day: LiveDay
+  tripId: string
+  editing: boolean
+  selectedId: string | null
+  onSelect: (id: string) => void
+  onOpen: (id: string) => void
+  onEdit: (id: string) => void
+}) {
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
+  const ids = day.places.map((p) => p.id)
+
+  function onDragEnd({ active, over }: DragEndEvent) {
+    if (!over || active.id === over.id) return
+    reorder(tripId, day.places, ids.indexOf(String(active.id)), ids.indexOf(String(over.id)))
+  }
+
+  if (day.places.length === 0)
+    return (
+      <p className="mb-3 rounded-2xl bg-card p-6 text-center text-sm text-muted ring-1 ring-line">
+        아직 정해진 일정이 없어요.
+      </p>
+    )
+
+  return (
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+        <ol>
+          {day.places.map((p, i) => (
+            <PlaceRow
+              key={p.id}
+              place={p}
+              index={i}
+              last={i === day.places.length - 1}
+              selected={p.id === selectedId}
+              prev={i > 0 ? day.places[i - 1] : undefined}
+              editing={editing}
+              onSelect={() => onSelect(p.id)}
+              onOpen={() => onOpen(p.id)}
+              onEdit={() => onEdit(p.id)}
+            />
+          ))}
+        </ol>
+      </SortableContext>
+    </DndContext>
+  )
+}
+
+function Missing() {
+  return (
+    <div className="space-y-3 p-8 text-center">
+      <p className="font-semibold">일정을 찾을 수 없어요.</p>
+      <p className="text-sm text-muted">링크가 잘못됐을 수 있어요. 받은 링크를 다시 확인해 주세요.</p>
+      <button
+        onClick={() => {
+          localStorage.removeItem('jj.trip')
+          location.replace(location.pathname)
+        }}
+        className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white"
+      >
+        새 일정 만들기
+      </button>
+    </div>
+  )
+}
+
+function TopBar({ onShare, canShare }: { onShare: () => void; canShare: boolean }) {
+  return (
+    <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] min-[820px]:pt-12">
+      <div className="flex items-center gap-2 rounded-full bg-background/90 py-1.5 pr-1.5 pl-4 shadow-md ring-1 ring-line backdrop-blur">
+        <span className="size-2.5 rounded-full bg-brand" />
+        <h1 className="text-sm font-bold">
+          도쿄 여행 <span className="text-brand">경로</span>
+        </h1>
+        {canShare && (
+          <button
+            onClick={onShare}
+            aria-label="일정 링크 공유"
+            className="pointer-events-auto flex size-8 items-center justify-center rounded-full bg-brand text-white active:scale-95"
+          >
+            <Icon name="share" className="size-4" />
+          </button>
+        )}
+      </div>
+    </header>
+  )
+}
+
+function Legend() {
+  return (
+    <p className="flex shrink-0 items-center gap-3 text-xs font-medium">
+      <span className="flex items-center gap-1">
+        <span className="size-3 rounded-full bg-brand" />
+        관광지
+      </span>
+      <span className="flex items-center gap-1">
+        <span className="size-3 rounded-full border-2 border-brand bg-white" />
+        식당
+      </span>
+    </p>
+  )
+}

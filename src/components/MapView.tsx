@@ -1,0 +1,156 @@
+import { useEffect, useRef, useState } from 'react'
+import type { Place } from '../data'
+import { cameraForBounds, cameraForPoint, flyTo, stopFly, type Pad, type Size } from '../lib/camera'
+import { loadMaps } from '../lib/maps'
+
+type Props = {
+  places: Place[]
+  selectedId: string | null
+  onSelect: (id: string) => void
+}
+
+const TOKYO = { lat: 35.68, lng: 139.74 }
+const PIN = 'flex size-8 items-center justify-center rounded-full border-2 text-sm font-bold shadow-lg'
+// 관광지: 빨강 바탕 + 흰 글자 / 식당: 빨간 테두리 + 흰 바탕 + 빨간 글자
+const PIN_SPOT = 'border-white bg-brand text-white'
+const PIN_FOOD = 'border-brand bg-white text-brand'
+
+// 바깥은 선택 시 커지는 용도, 안쪽은 처음 나타날 때 톡 튀어나오는 용도.
+function makePin(n: number, i: number, kind: Place['kind']) {
+  const outer = document.createElement('div')
+  outer.className = 'transition-transform duration-300'
+  const inner = document.createElement('div')
+  inner.className = `${PIN} ${kind === 'food' ? PIN_FOOD : PIN_SPOT}`
+  inner.textContent = String(n)
+  inner.style.animation = `pin-in 380ms cubic-bezier(0.2, 0.9, 0.3, 1.3) ${i * 55}ms both`
+  outer.append(inner)
+  return outer
+}
+
+function viewport(el: HTMLElement): { size: Size; pad: Pad } {
+  const size = { w: el.clientWidth, h: el.clientHeight }
+  // 위는 상단바, 아래는 접힌 시트(높이의 40%)만큼 비워 둔다.
+  return { size, pad: { top: 90, left: 36, right: 36, bottom: Math.round(size.h * 0.4) + 24 } }
+}
+
+// 지도 + 번호 핀 + 점선 동선. 핀을 누르면 onSelect, selectedId 는 크게 강조한다.
+export function MapView({ places, selectedId, onSelect }: Props) {
+  const box = useRef<HTMLDivElement>(null)
+  const map = useRef<google.maps.Map | null>(null)
+  const markers = useRef<{ id: string; marker: google.maps.marker.AdvancedMarkerElement; el: HTMLElement }[]>([])
+  const line = useRef<google.maps.Polyline | null>(null)
+  const first = useRef(true)
+  const lastKey = useRef('')
+  const [ready, setReady] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const onSelectRef = useRef(onSelect)
+  useEffect(() => {
+    onSelectRef.current = onSelect
+  })
+
+  // 지도 만들기(한 번)
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        await loadMaps()
+        const [{ Map }] = await Promise.all([
+          google.maps.importLibrary('maps') as Promise<google.maps.MapsLibrary>,
+          google.maps.importLibrary('marker'),
+        ])
+        if (cancelled || !box.current) return
+        const dark = matchMedia('(prefers-color-scheme: dark)').matches
+        map.current = new Map(box.current, {
+          center: TOKYO,
+          zoom: 11,
+          mapId: (import.meta.env.VITE_GOOGLE_MAP_ID as string | undefined) ?? 'DEMO_MAP_ID',
+          colorScheme: dark ? google.maps.ColorScheme.DARK : google.maps.ColorScheme.LIGHT,
+          disableDefaultUI: true,
+          clickableIcons: false,
+          gestureHandling: 'greedy',
+        })
+        map.current.addListener('dragstart', stopFly)
+        setReady(true)
+      } catch (e) {
+        setError(e instanceof Error ? e.message : '지도를 불러오지 못했어요.')
+      }
+    })()
+    return () => {
+      cancelled = true
+      stopFly()
+    }
+  }, [])
+
+  // 장소가 바뀌면 핀과 선을 다시 그리고 화면에 맞춘다
+  useEffect(() => {
+    const m = map.current
+    if (!ready || !m || !box.current) return
+    markers.current.forEach(({ marker }) => (marker.map = null))
+    line.current?.setMap(null)
+
+    markers.current = places.map((p, i) => {
+      const el = makePin(i + 1, i, p.kind)
+      const marker = new google.maps.marker.AdvancedMarkerElement({
+        map: m,
+        position: p,
+        content: el,
+        title: p.name,
+        gmpClickable: true,
+      })
+      marker.addEventListener('gmp-click', () => onSelectRef.current(p.id))
+      return { id: p.id, marker, el }
+    })
+
+    const brand = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#e60033'
+    line.current = new google.maps.Polyline({
+      map: m,
+      path: places,
+      strokeOpacity: 0,
+      icons: [
+        {
+          icon: { path: 'M 0,-1 0,1', strokeOpacity: 0.9, strokeColor: brand, strokeWeight: 3, scale: 2 },
+          offset: '0',
+          repeat: '12px',
+        },
+      ],
+    })
+
+    const key = places.map((p) => p.id).sort().join()
+    const moved = key !== lastKey.current
+    lastKey.current = key
+    if (places.length > 0 && moved) {
+      const { size, pad } = viewport(box.current)
+      const to = places.length === 1 ? cameraForPoint(places[0], 15, size, pad) : cameraForBounds(places, size, pad)
+      // 처음 한 번은 바로 맞추고, 일차를 바꿀 때부터 날아간다.
+      if (first.current) m.moveCamera(to)
+      else flyTo(m, to, size)
+      first.current = false
+    }
+  }, [ready, places])
+
+  // 선택된 핀 강조 + 가운데로 이동
+  useEffect(() => {
+    markers.current.forEach(({ id, marker, el }) => {
+      const on = id === selectedId
+      el.style.transform = on ? 'scale(1.35)' : ''
+      marker.zIndex = on ? 10 : 1
+    })
+    const m = map.current
+    const p = places.find((x) => x.id === selectedId)
+    if (m && p && box.current) {
+      const { size, pad } = viewport(box.current)
+      flyTo(m, cameraForPoint(p, Math.min(16, Math.max(14, m.getZoom() ?? 14)), size, pad), size)
+    }
+  }, [selectedId, places, ready])
+
+  return (
+    <div className="absolute inset-0 bg-card">
+      <div ref={box} className="size-full" />
+      {error && (
+        <p className="absolute inset-x-6 top-1/3 rounded-2xl bg-background p-4 text-center text-sm text-muted ring-1 ring-line">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
