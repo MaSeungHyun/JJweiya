@@ -25,25 +25,21 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs'
 import { removePlace, reorder, resolveTrip, shareUrl, useTrip, type LiveDay } from './lib/trip'
 import { isOwner } from './lib/owner'
 import { storageEnabled } from './lib/firebase'
-import { useSettings } from './lib/settings'
+import { useIsDark, useSettingsStore } from './stores/useSettingsStore'
+import { useUiStore } from './stores/useUiStore'
 
 const trip = resolveTrip()
 
 export default function App() {
   const state = useTrip(trip.tripId)
   const [splash, setSplash] = useState(true)
-  const [day, setDay] = useState<number | null>(null)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [detailId, setDetailId] = useState<string | null>(null)
-  const [editId, setEditId] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
-  const [editing, setEditing] = useState(false)
-  const [followId, setFollowId] = useState<string | null>(null)
+  const {
+    day, selectedId, followId, detailId, editId, adding, editing, askPassword, settingsOpen, toast,
+    setDay, setSelectedId, setFollowId, setDetailId, setEditId, setAdding, setEditing, setAskPassword, setSettingsOpen, setToast,
+  } = useUiStore()
   const scrollTimer = useRef<number>(0)
-  const [askPassword, setAskPassword] = useState(false)
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const { dark, debug } = useSettings()
-  const [toast, setToast] = useState<string | null>(null)
+  const dark = useIsDark()
+  const debug = useSettingsStore((s) => s.debug)
 
   const { days } = state
   const canEdit = state.status === 'ready'
@@ -56,7 +52,7 @@ export default function App() {
     if (!toast) return
     const t = setTimeout(() => setToast(null), 2200)
     return () => clearTimeout(t)
-  }, [toast])
+  }, [toast, setToast])
 
   // 스크롤이 멈추면 목록 맨 위에 걸린 장소로 지도를 따라 옮긴다. (위쪽 탭 줄 높이만큼은 건너뛴다)
   function followScroll(list: HTMLElement) {
@@ -87,7 +83,7 @@ export default function App() {
 
   return (
     <DeviceFrame>
-      {/* 아이폰 설치 앱은 상태바 투명 모드에서 fixed 의 기준이 상태바 아래에서 시작한다. 위로 그 높이만큼 늘려 위·아래 모두 화면 끝까지 채운다. (버튼은 safe-area 안쪽에 둔다) */}
+      {/* 지도 레이어: 상태바 뒤까지(위로 safe area 만큼) 화면 끝까지 채운다. 아이폰 설치 앱은 상태바 투명 모드에서 fixed 의 기준이 어긋날 수 있어 따로 늘린다. */}
       <div className="fixed inset-x-0 -top-[env(safe-area-inset-top)] bottom-0 mx-auto max-w-md overflow-hidden bg-background">
         <MapView
           key={dark ? 'dark' : 'light'}
@@ -96,6 +92,10 @@ export default function App() {
           followId={followId}
           onSelect={setSelectedId}
         />
+      </div>
+
+      {/* UI 레이어: 버튼, 시트, 안내문. 늘리지 않고 safe area 안쪽에 둔다. 빈 곳은 눌러도 아래 지도로 전달된다. */}
+      <div className="pointer-events-none fixed inset-0 mx-auto max-w-md overflow-hidden">
         <TopBar onShare={share} canShare={state.status !== 'local'} onSettings={() => setSettingsOpen(true)} />
         {toast && (
           <p className="pointer-events-none absolute top-[calc(env(safe-area-inset-top)+4.25rem)] left-1/2 z-30 -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-xs font-semibold whitespace-nowrap text-background shadow-lg min-[820px]:top-24">
@@ -155,7 +155,7 @@ export default function App() {
           )}
         </BottomSheet>
         {canEdit && (
-          <div className="absolute right-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-30 flex items-center gap-2">
+          <div className="pointer-events-auto absolute right-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-30 flex items-center gap-2">
             {editing && (
               <button
                 onClick={() => setAdding(true)}

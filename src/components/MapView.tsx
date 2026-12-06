@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Place } from '../data'
 import { cameraForBounds, type Camera, cameraForPoint, flyTo, stopFly, type Pad, type Size } from '../lib/camera'
 import { loadMaps } from '../lib/maps'
-import { isDark, useSettings } from '../lib/settings'
+import { resolveDark, useSettingsStore } from '../stores/useSettingsStore'
 
 type Props = {
   places: Place[]
@@ -46,7 +46,7 @@ export function MapView({ places, selectedId, followId = null, onSelect }: Props
   const lastKey = useRef('')
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const { animate } = useSettings()
+  const animate = useSettingsStore((s) => s.animate)
   const animateRef = useRef(animate)
   useEffect(() => {
     animateRef.current = animate
@@ -75,7 +75,7 @@ export function MapView({ places, selectedId, followId = null, onSelect }: Props
           google.maps.importLibrary('marker'),
         ])
         if (cancelled || !box.current) return
-        const dark = isDark()
+        const dark = resolveDark(useSettingsStore.getState().theme)
         map.current = new Map(box.current, {
           center: TOKYO,
           zoom: 11,
