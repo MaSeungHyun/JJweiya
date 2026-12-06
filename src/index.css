@@ -1,6 +1,16 @@
 @import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 @import 'tailwindcss';
 
+/* 설치한 PWA(standalone)와 iOS 홈 화면 앱(html.standalone)에서만 적용한다. 일반 웹 레이아웃은 그대로 둔다. */
+@custom-variant standalone {
+  @media (display-mode: standalone) {
+    @slot;
+  }
+  html.standalone & {
+    @slot;
+  }
+}
+
 /* 테마 토큰: 라이트(흰 배경 + 브랜드 빨강) / 다크(시스템 설정을 따름) */
 :root {
   --background: #ffffff;

@@ -88,8 +88,8 @@ export default function App() {
 
   return (
     <DeviceFrame>
-      {/* 지도 레이어: 위(상태바 뒤)와 아래(홈 인디케이터 뒤) 모두 늘려 화면 끝까지 채운다. 아래는 safe area 값이 0 으로 읽히거나 웹뷰 높이가 짧게 잡히는 순간에도 비지 않도록 최소 3.5rem 을 더 둔다(넘친 부분은 화면 밖이라 안 보인다). 아이폰 설치 앱은 상태바 투명 모드에서 fixed 의 기준이 어긋날 수 있어 따로 늘린다. */}
-      <div className="fixed inset-x-0 -top-[env(safe-area-inset-top)] -bottom-[max(env(safe-area-inset-bottom),3.5rem)] mx-auto max-w-md overflow-hidden bg-background">
+      {/* 지도 레이어: 웹에서는 위(상태바 뒤)와 아래(홈 인디케이터 뒤)로 늘려 화면을 채운다. 아래는 safe area 값이 0 이거나 웹뷰 높이가 짧게 잡히면 최소 3.5rem 을 더 둔다. PWA 에서는 컨테이너 여백 없이 --app-h 높이로 화면 끝까지 채운다. */}
+      <div className="fixed inset-x-0 -top-[env(safe-area-inset-top)] -bottom-[max(env(safe-area-inset-bottom),3.5rem)] mx-auto max-w-md overflow-hidden bg-background standalone:bottom-auto standalone:h-[calc(var(--app-h,100dvh)+env(safe-area-inset-top))]">
         <MapView
           key={dark ? 'dark' : 'light'}
           places={current?.places ?? []}
@@ -99,7 +99,7 @@ export default function App() {
         />
       </div>
 
-      {/* UI 레이어: 버튼, 시트, 안내문. 늘리지 않고 safe area 안쪽에 둔다. 빈 곳은 눌러도 아래 지도로 전달된다. */}
+      {/* UI 레이어: 버튼, 시트, 안내문. 컨테이너에는 safe area 패딩을 두지 않고, 버튼만 안쪽에 둔다. 빈 곳은 눌러도 아래 지도로 전달된다. */}
       <div className="pointer-events-none fixed inset-x-0 top-0 mx-auto h-[var(--app-h,100dvh)] max-w-md min-[820px]:inset-y-0 min-[820px]:h-auto">
         <TopBar onShare={share} canShare={state.status !== 'local'} onSettings={() => setSettingsOpen(true)} />
         {toast && (
@@ -160,7 +160,7 @@ export default function App() {
           )}
         </BottomSheet>
         {canEdit && (
-          <div className="pointer-events-auto absolute right-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-30 flex items-center gap-2">
+          <div className="pointer-events-auto absolute right-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-30 flex items-center gap-2 standalone:bottom-[env(safe-area-inset-bottom)]">
             {editing && (
               <button
                 onClick={() => setAdding(true)}

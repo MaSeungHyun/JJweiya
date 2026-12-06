@@ -4,8 +4,14 @@
  * 홈 화면 앱일 때만 기기 화면 높이(screen.height)를 --app-h 로 정해 두고, 레이어가 그 높이를 쓰게 한다.
  * 그 밖의 브라우저에서는 --app-h 를 정하지 않아 CSS 의 대체값(100dvh)이 그대로 쓰인다.
  */
-const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true
+const iosStandalone = (navigator as Navigator & { standalone?: boolean }).standalone === true
+const standalone = iosStandalone || window.matchMedia('(display-mode: standalone)').matches
 
-if (standalone && screen.height > 0) {
+// CSS standalone 변형이 구형 iOS(display-mode 미지원)에서도 먹도록 표시해 둔다.
+if (standalone) {
+  document.documentElement.classList.add('standalone')
+}
+
+if (iosStandalone && screen.height > 0) {
   document.documentElement.style.setProperty('--app-h', `${Math.max(screen.height, screen.width)}px`)
 }
