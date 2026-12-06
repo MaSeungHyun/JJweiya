@@ -128,7 +128,7 @@ export default function App() {
                 <TabsContent
                   key={d.day}
                   value={String(d.day)}
-                  className="px-5 pt-4 pb-[6rem]"
+                  className="px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+6rem)]"
                 >
                   <div className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold text-muted">
                     <p className="truncate">{d.title}</p>
@@ -154,7 +154,7 @@ export default function App() {
           )}
         </BottomSheet>
         {canEdit && (
-          <div className="pointer-events-auto absolute right-4 bottom-[1rem] z-30 flex items-center gap-2">
+          <div className="pointer-events-auto absolute right-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-30 flex items-center gap-2">
             {editing && (
               <button
                 onClick={() => setAdding(true)}
