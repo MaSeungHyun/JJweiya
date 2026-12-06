@@ -6,7 +6,14 @@ const p = (id: string, count: number): Photo[] =>
   Array.from({ length: count }, (_, i) => ({ src: `/photos/${id}/${String(i + 1).padStart(2, '0')}.jpg` }))
 
 /** 목록용 작은 썸네일 (scripts/optimize_photos.py 가 장소마다 첫 사진으로 만든다) */
-export const thumbOf = (id: string) => (photos[id]?.length ? `/photos/${id}/thumb.jpg` : undefined)
+export const thumbOf = (id: string) => (photos[id]?.length ? `/photos-webp/${id}/thumb.webp` : undefined)
+
+/**
+ * 화면에 그릴 때 쓰는 주소. 기본 사진은 같은 이름의 작은 WebP(public/photos-webp)로 바꾸고, 그 밖의 주소(앱에서 올린 사진)는 그대로 둔다.
+ * Photo.src 와 hiddenPhotos 는 계속 .jpg 주소를 키로 쓰므로, 지운 사진 기록에는 영향이 없다.
+ */
+export const webpOf = (src: string) =>
+  src.startsWith('/photos/') ? src.replace('/photos/', '/photos-webp/').replace(/\.jpg$/, '.webp') : src
 
 export const photos: Record<string, Photo[]> = {
   'tokyo-tower': p('tokyo-tower', 16),

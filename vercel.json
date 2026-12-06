@@ -1,19 +1,8 @@
 {
-  "rewrites": [
-    {
-      "source": "/photos/:id/:name.jpg",
-      "has": [{ "type": "header", "key": "accept", "value": ".*image/webp.*" }],
-      "destination": "/photos-webp/:id/:name.webp"
-    }
-  ],
   "headers": [
     {
       "source": "/(sw.js|registerSW.js|manifest.webmanifest)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }]
-    },
-    {
-      "source": "/photos/(.*)",
-      "headers": [{ "key": "Vary", "value": "Accept" }]
     }
   ]
 }
