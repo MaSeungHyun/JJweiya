@@ -6,35 +6,51 @@ import { Icon } from './Icon'
 export function PhotoGallery({
   photos,
   name,
-  title = '추천 구도',
   leading,
+  action,
+  onRemove,
 }: {
   photos: Photo[]
   name: string
-  title?: string
   /** 목록 맨 앞에 붙는 칸(예: 사진 추가 버튼) */
   leading?: ReactNode
+  /** 제목 줄 오른쪽(예: 편집 버튼) */
+  action?: ReactNode
+  /** 주어지면 사진마다 삭제 버튼이 붙는다 */
+  onRemove?: (index: number) => void
 }) {
   const [open, setOpen] = useState<number | null>(null)
 
   return (
     <section>
-      <h2 className="mb-3 flex items-center gap-2 text-lg font-bold">
-        <span className="h-5 w-1 rounded-full bg-brand" />
-        {title}
-        <span className="text-sm font-medium text-muted">{photos.length}장</span>
-      </h2>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-lg font-bold">
+          <span className="h-5 w-1 rounded-full bg-brand" />
+          추천 구도
+          <span className="text-sm font-medium text-muted">{photos.length}장</span>
+        </h2>
+        {action}
+      </div>
       <ul className="-mx-5 flex snap-x scroll-px-5 gap-2.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
         {leading && <li className="shrink-0 snap-start">{leading}</li>}
         {photos.map((ph, i) => (
-          <li key={ph.src} className="shrink-0 snap-start">
+          <li key={ph.src} className="relative shrink-0 snap-start">
             <button
               onClick={() => setOpen(i)}
-              aria-label={`${name} 사진 ${i + 1} 크게 보기: ${ph.caption}`}
+              aria-label={`${name} 사진 ${i + 1} 크게 보기`}
               className="block size-32 overflow-hidden rounded-xl bg-card ring-1 ring-line active:scale-[0.97]"
             >
-              <img src={ph.src} alt={ph.caption} loading="lazy" className="size-full object-cover" />
+              <img src={ph.src} alt="" loading="lazy" className="size-full object-cover" />
             </button>
+            {onRemove && (
+              <button
+                onClick={() => onRemove(i)}
+                aria-label={`${name} 사진 ${i + 1} 삭제`}
+                className="absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-full bg-black/65 text-white active:scale-90"
+              >
+                <Icon name="x" className="size-4" />
+              </button>
+            )}
           </li>
         ))}
       </ul>
@@ -84,13 +100,11 @@ function Lightbox({ photos, start, onClose }: { photos: Photo[]; start: number; 
       >
         {photos.map((ph) => (
           <div key={ph.src} className="flex w-full shrink-0 snap-center items-center justify-center">
-            <img src={ph.src} alt={ph.caption} className="max-h-full max-w-full object-contain" />
+            <img src={ph.src} alt="" className="max-h-full max-w-full object-contain" />
           </div>
         ))}
       </div>
-      <p className="px-6 pt-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] text-center text-sm font-medium text-white">
-        {photos[index]?.caption}
-      </p>
+      <div className="pb-[calc(env(safe-area-inset-bottom)+1.5rem)]" />
     </div>
   )
 }

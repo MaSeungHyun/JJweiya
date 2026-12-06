@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { mapUrl, type Place } from '../data'
 import { isOwner } from '../lib/owner'
-import { uploadPlacePhoto } from '../lib/trip'
+import { hidePhoto, removeUserPhoto, uploadPlacePhoto } from '../lib/trip'
 import { photos } from '../photos'
 import { Icon } from './Icon'
 import { PasswordDialog } from './PasswordDialog'
@@ -19,15 +19,22 @@ export function PlaceDetail({
   canUpload: boolean
   onBack: () => void
 }) {
-  const hero = place.image ?? photos[place.id]?.[0]?.src ?? place.userPhotos?.[0]?.src
-  const mine = (place.userPhotos ?? []).map((u) => ({
-    src: u.src,
-    caption: new Date(u.at).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' }) + ' 업로드',
-  }))
+  const hidden = new Set(place.hiddenPhotos ?? [])
+  const base = (photos[place.id] ?? []).filter((ph) => !hidden.has(ph.src))
+  const mine = place.userPhotos ?? []
+  const all = [...base, ...mine.map((u) => ({ src: u.src }))]
+  const hero = place.image ?? all[0]?.src
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [askPassword, setAskPassword] = useState(false)
+  const [editingPhotos, setEditingPhotos] = useState(false)
+
+  function remove(i: number) {
+    if (!confirm('이 사진을 지울까요?')) return
+    if (i < base.length) hidePhoto(tripId, place.id, base[i].src)
+    else removeUserPhoto(tripId, place.id, mine[i - base.length])
+  }
 
   async function upload(files: FileList | null) {
     if (!files?.length) return
@@ -90,20 +97,29 @@ export function PlaceDetail({
           </a>
         </div>
 
-        {photos[place.id] && <PhotoGallery photos={photos[place.id]} name={place.name} />}
-
-        {(canUpload || mine.length > 0) && (
+        {(all.length > 0 || canUpload) && (
           <div>
             <PhotoGallery
-              photos={mine}
+              photos={all}
               name={place.name}
-              title="우리 사진"
-              leading={
+              onRemove={editingPhotos ? remove : undefined}
+              action={
                 canUpload && (
+                  <button
+                    onClick={() => (editingPhotos || isOwner() ? setEditingPhotos((v) => !v) : setAskPassword(true))}
+                    className="rounded-full bg-card px-3 py-1.5 text-xs font-semibold text-muted ring-1 ring-line active:scale-95"
+                  >
+                    {editingPhotos ? '완료' : '편집'}
+                  </button>
+                )
+              }
+              leading={
+                canUpload &&
+                editingPhotos && (
                   <>
                     <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => upload(e.target.files)} />
                     <button
-                      onClick={() => (isOwner() ? input.current?.click() : setAskPassword(true))}
+                      onClick={() => input.current?.click()}
                       disabled={busy}
                       className="flex size-32 flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-line text-sm font-semibold text-brand active:bg-brand-soft disabled:opacity-60"
                     >
@@ -173,7 +189,7 @@ export function PlaceDetail({
           onClose={() => setAskPassword(false)}
           onSuccess={() => {
             setAskPassword(false)
-            input.current?.click()
+            setEditingPhotos(true)
           }}
         />
       )}

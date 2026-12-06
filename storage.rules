@@ -1,12 +1,13 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    // 앱에서 올린 장소 사진. 누구나 볼 수 있고, 5MB 이하 이미지만 새로 올릴 수 있다. 기존 파일은 고칠 수 없다.
+    // 앱에서 올린 장소 사진. 누구나 볼 수 있고, 5MB 이하 이미지만 새로 올릴 수 있다. 기존 파일은 고칠 수 없고, 지우는 건 허용한다(앱의 사진 삭제).
     match /trips/{tripId}/places/{placeId}/{file} {
       allow read: if true;
       allow create: if request.resource.size < 5 * 1024 * 1024
                     && request.resource.contentType.matches('image/.*');
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if true;
     }
   }
 }

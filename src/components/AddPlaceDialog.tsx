@@ -11,6 +11,7 @@ type Result = { id: string; name: string; address: string; lat: number; lng: num
 
 const FOOD_TYPES = ['restaurant', 'cafe', 'bakery', 'bar', 'food', 'meal_takeaway', 'meal_delivery', 'ramen_restaurant', 'sushi_restaurant']
 const WALK_M_PER_MIN = 75
+const isFood = (types: string[]) => types.some((t) => FOOD_TYPES.includes(t))
 const hasHangul = (s: string) => /[가-힣]/.test(s)
 const TOKYO = { lat: 35.68, lng: 139.74 }
 
@@ -35,7 +36,7 @@ async function searchPlaces(text: string): Promise<Result[]> {
 const FIELDS = ['id', 'displayName', 'formattedAddress', 'location', 'types']
 
 // 입력하는 동안 뜨는 자동완성 후보. 후보를 고르면 같은 세션 토큰으로 상세를 받아 한 세션으로 묶는다.
-type Suggestion = { key: string; main: string; sub: string; prediction: google.maps.places.PlacePrediction }
+type Suggestion = { key: string; main: string; sub: string; types: string[]; prediction: google.maps.places.PlacePrediction }
 
 async function suggest(text: string, token: google.maps.places.AutocompleteSessionToken): Promise<Suggestion[]> {
   await loadMaps()
@@ -54,6 +55,7 @@ async function suggest(text: string, token: google.maps.places.AutocompleteSessi
             key: s.placePrediction.placeId,
             main: s.placePrediction.mainText?.text ?? s.placePrediction.text.text,
             sub: s.placePrediction.secondaryText?.text ?? '',
+            types: s.placePrediction.types ?? [],
             prediction: s.placePrediction,
           },
         ]
@@ -170,7 +172,7 @@ export function AddPlaceDialog({ tripId, day, existing, onClose }: Props) {
           placeId: r.id,
           lat: r.lat,
           lng: r.lng,
-          ...(r.types.some((t) => FOOD_TYPES.includes(t)) && { kind: 'food' as const }),
+          ...(isFood(r.types) && { kind: 'food' as const }),
           ...(stations.length > 0 && { stations }),
         },
         existing,
@@ -222,7 +224,7 @@ export function AddPlaceDialog({ tripId, day, existing, onClose }: Props) {
                 disabled={busy !== null}
                 className="flex w-full items-center gap-3 rounded-2xl bg-card p-3.5 text-left ring-1 ring-line active:scale-[0.99] disabled:opacity-60"
               >
-                <Icon name="map-pin" className="text-brand" />
+                <Icon name={isFood(s.types) ? 'utensils' : 'map-pin'} className="text-brand" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{s.main}</span>
                   <span className="block truncate text-xs text-muted">{s.sub}</span>
@@ -238,7 +240,7 @@ export function AddPlaceDialog({ tripId, day, existing, onClose }: Props) {
               disabled={busy !== null}
               className="flex w-full items-center gap-3 rounded-2xl bg-card p-3.5 text-left ring-1 ring-line active:scale-[0.99] disabled:opacity-60"
             >
-              <Icon name="map-pin" className="text-brand" />
+              <Icon name={isFood(r.types) ? 'utensils' : 'map-pin'} className="text-brand" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{r.name}</span>
                 <span className="block truncate text-xs text-muted">{r.address}</span>

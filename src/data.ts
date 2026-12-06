@@ -31,6 +31,8 @@ export type Place = {
   image?: string
   /** 앱에서 올린 사진(Firebase Storage). */
   userPhotos?: { src: string; path: string; at: number }[]
+  /** 앱에서 지운(가린) 기본 사진의 주소 */
+  hiddenPhotos?: string[]
   /** 있으면 상세 화면에 "찍을 사진" 섹션이 나온다. */
   photoSpots?: PhotoSpot[]
 }

@@ -1,6 +1,7 @@
 import {
   collection,
   deleteDoc,
+  arrayRemove,
   arrayUnion,
   deleteField,
   doc,
@@ -15,7 +16,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Place } from '../data'
 import { seedDays } from '../seed'
 import { stations as seedStations } from '../stations'
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage'
+import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage'
 import { db, firebaseEnabled, storage } from './firebase'
 
 /** 일정 한 건의 Firestore 문서. 순서는 order(소수 가능) 로 정한다. */
@@ -159,7 +160,7 @@ export function moveToDay(tripId: string, id: string, day: number, target: LiveP
 // ── 사진 업로드 ────────────────────────────────────────────────────────
 const MAX_SIDE = 1600
 
-/** 큰 원본(수 MB)을 긴 변 1600px, JPEG 로 줄인다. 폰 사진의 회전 정보도 반영한다. */
+/** 큰 원본(수 MB)을 긴 변 1600px 로 줄이고 WebP 로 바꾼다. WebP 를 못 만드는 브라우저(구형 사파리)는 JPEG 로 대신한다. */
 async function shrink(file: File): Promise<Blob> {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
   const r = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height))
@@ -168,9 +169,14 @@ async function shrink(file: File): Promise<Blob> {
   canvas.height = Math.round(bmp.height * r)
   canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
   bmp.close()
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('사진을 변환하지 못했어요.'))), 'image/jpeg', 0.82),
-  )
+  const encode = (type: string, quality: number) =>
+    new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality))
+  // 지원하지 않는 형식을 요청하면 브라우저가 PNG 를 돌려주므로, 결과 형식을 확인한다.
+  const webp = await encode('image/webp', 0.8)
+  if (webp?.type === 'image/webp') return webp
+  const jpeg = await encode('image/jpeg', 0.82)
+  if (!jpeg) throw new Error('사진을 변환하지 못했어요.')
+  return jpeg
 }
 
 /** 사진을 줄여 Storage 에 올리고, 장소 문서의 userPhotos 에 주소를 붙인다. 연결이 있어야 한다. */
@@ -179,9 +185,22 @@ export async function uploadPlacePhoto(tripId: string, placeId: string, file: Fi
   const blob = await shrink(file).catch(() => {
     throw new Error('이 사진 형식은 올릴 수 없어요. JPG 나 PNG 로 해 주세요.')
   })
-  const path = `trips/${tripId}/places/${placeId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`
+  const path = `trips/${tripId}/places/${placeId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`
   const fileRef = ref(storage, path)
-  await uploadBytes(fileRef, blob, { contentType: 'image/jpeg' })
+  await uploadBytes(fileRef, blob, { contentType: blob.type })
   const src = await getDownloadURL(fileRef)
   await updateDoc(doc(db, 'trips', tripId, 'places', placeId), { userPhotos: arrayUnion({ src, path, at: Date.now() }) })
+}
+
+/** 기본(파일) 사진은 지울 수 없으니 장소 문서에 "가림" 표시를 남긴다. */
+export function hidePhoto(tripId: string, placeId: string, src: string) {
+  if (!db) return
+  fire(updateDoc(doc(db, 'trips', tripId, 'places', placeId), { hiddenPhotos: arrayUnion(src) }))
+}
+
+/** 앱에서 올린 사진을 목록에서 빼고 Storage 파일도 지운다. 파일 삭제가 막혀 있어도 목록에서는 사라진다. */
+export function removeUserPhoto(tripId: string, placeId: string, photo: { src: string; path: string; at: number }) {
+  if (!db) return
+  fire(updateDoc(doc(db, 'trips', tripId, 'places', placeId), { userPhotos: arrayRemove(photo) }))
+  if (storage) deleteObject(ref(storage, photo.path)).catch(() => {})
 }
