@@ -29,6 +29,8 @@ export type Place = {
   transit?: { label: string; platform?: string; minutes?: number }
   /** 상단 3분의 1에 깔리는 사진. 없으면 그라데이션 자리표시자를 보여준다. */
   image?: string
+  /** 앱에서 올린 사진(Firebase Storage). */
+  userPhotos?: { src: string; path: string; at: number }[]
   /** 있으면 상세 화면에 "찍을 사진" 섹션이 나온다. */
   photoSpots?: PhotoSpot[]
 }

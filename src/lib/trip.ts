@@ -1,6 +1,7 @@
 import {
   collection,
   deleteDoc,
+  arrayUnion,
   deleteField,
   doc,
   getDocFromServer,
@@ -14,7 +15,8 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Place } from '../data'
 import { seedDays } from '../seed'
 import { stations as seedStations } from '../stations'
-import { db, firebaseEnabled } from './firebase'
+import { getDownloadURL, ref, uploadBytes } from 'firebase/storage'
+import { db, firebaseEnabled, storage } from './firebase'
 
 /** 일정 한 건의 Firestore 문서. 순서는 order(소수 가능) 로 정한다. */
 export type PlaceDoc = Omit<Place, 'id'> & { day: number; order: number }
@@ -152,4 +154,34 @@ export function reorder(tripId: string, list: LivePlace[], from: number, to: num
 
 export function moveToDay(tripId: string, id: string, day: number, target: LivePlace[]) {
   updatePlace(tripId, id, { day, order: (target.at(-1)?.order ?? 0) + STEP })
+}
+
+// ── 사진 업로드 ────────────────────────────────────────────────────────
+const MAX_SIDE = 1600
+
+/** 큰 원본(수 MB)을 긴 변 1600px, JPEG 로 줄인다. 폰 사진의 회전 정보도 반영한다. */
+async function shrink(file: File): Promise<Blob> {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
+  const r = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(bmp.width * r)
+  canvas.height = Math.round(bmp.height * r)
+  canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+  bmp.close()
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('사진을 변환하지 못했어요.'))), 'image/jpeg', 0.82),
+  )
+}
+
+/** 사진을 줄여 Storage 에 올리고, 장소 문서의 userPhotos 에 주소를 붙인다. 연결이 있어야 한다. */
+export async function uploadPlacePhoto(tripId: string, placeId: string, file: File) {
+  if (!db || !storage) throw new Error('사진 저장소가 설정되지 않았어요.')
+  const blob = await shrink(file).catch(() => {
+    throw new Error('이 사진 형식은 올릴 수 없어요. JPG 나 PNG 로 해 주세요.')
+  })
+  const path = `trips/${tripId}/places/${placeId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`
+  const fileRef = ref(storage, path)
+  await uploadBytes(fileRef, blob, { contentType: 'image/jpeg' })
+  const src = await getDownloadURL(fileRef)
+  await updateDoc(doc(db, 'trips', tripId, 'places', placeId), { userPhotos: arrayUnion({ src, path, at: Date.now() }) })
 }

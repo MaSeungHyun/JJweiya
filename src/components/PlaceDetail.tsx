@@ -1,12 +1,48 @@
+import { useRef, useState } from 'react'
 import { mapUrl, type Place } from '../data'
+import { isOwner } from '../lib/owner'
+import { uploadPlacePhoto } from '../lib/trip'
 import { photos } from '../photos'
 import { Icon } from './Icon'
+import { PasswordDialog } from './PasswordDialog'
 import { PhotoGallery } from './PhotoGallery'
 import { RouteGuide } from './RouteGuide'
 
 // 화면을 꽉 채우는 상세. 위 1/3 은 사진이고 아래로 갈수록 배경색으로 녹아든다.
-export function PlaceDetail({ place, onBack }: { place: Place; onBack: () => void }) {
-  const hero = place.image ?? photos[place.id]?.[0]?.src
+export function PlaceDetail({
+  place,
+  tripId,
+  canUpload,
+  onBack,
+}: {
+  place: Place
+  tripId: string
+  canUpload: boolean
+  onBack: () => void
+}) {
+  const hero = place.image ?? photos[place.id]?.[0]?.src ?? place.userPhotos?.[0]?.src
+  const mine = (place.userPhotos ?? []).map((u) => ({
+    src: u.src,
+    caption: new Date(u.at).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' }) + ' 업로드',
+  }))
+  const input = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [askPassword, setAskPassword] = useState(false)
+
+  async function upload(files: FileList | null) {
+    if (!files?.length) return
+    setBusy(true)
+    setError(null)
+    try {
+      for (const f of Array.from(files)) await uploadPlacePhoto(tripId, place.id, f)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '사진을 올리지 못했어요.')
+    } finally {
+      setBusy(false)
+      if (input.current) input.current.value = ''
+    }
+  }
   return (
     <div
       className="fixed inset-0 z-40 flex flex-col bg-background"
@@ -57,6 +93,32 @@ export function PlaceDetail({ place, onBack }: { place: Place; onBack: () => voi
 
         {photos[place.id] && <PhotoGallery photos={photos[place.id]} name={place.name} />}
 
+        {(canUpload || mine.length > 0) && (
+          <div>
+            <PhotoGallery
+              photos={mine}
+              name={place.name}
+              title="우리 사진"
+              leading={
+                canUpload && (
+                  <>
+                    <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => upload(e.target.files)} />
+                    <button
+                      onClick={() => (isOwner() ? input.current?.click() : setAskPassword(true))}
+                      disabled={busy}
+                      className="flex size-32 flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-line text-sm font-semibold text-brand active:bg-brand-soft disabled:opacity-60"
+                    >
+                      <Icon name="plus" />
+                      {busy ? '올리는 중…' : '사진 추가'}
+                    </button>
+                  </>
+                )
+              }
+            />
+            {error && <p className="mt-2 rounded-xl bg-brand-soft p-3 text-sm text-brand">{error}</p>}
+          </div>
+        )}
+
         <RouteGuide place={place} />
 
         {place.note && <p className="leading-relaxed text-foreground/90">{place.note}</p>}
@@ -81,6 +143,15 @@ export function PlaceDetail({ place, onBack }: { place: Place; onBack: () => voi
           </section>
         )}
       </div>
+      {askPassword && (
+        <PasswordDialog
+          onClose={() => setAskPassword(false)}
+          onSuccess={() => {
+            setAskPassword(false)
+            input.current?.click()
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -23,6 +23,7 @@ import { Splash } from './components/Splash'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs'
 import { reorder, resolveTrip, shareUrl, useTrip, type LiveDay } from './lib/trip'
 import { isOwner } from './lib/owner'
+import { storageEnabled } from './lib/firebase'
 import { useSettings } from './lib/settings'
 import { cn } from './lib/utils'
 
@@ -185,7 +186,7 @@ export default function App() {
           }}
         />
       )}
-      {detail && <PlaceDetail place={detail} onBack={() => setDetailId(null)} />}
+      {detail && <PlaceDetail place={detail} tripId={trip.tripId} canUpload={canEdit && storageEnabled} onBack={() => setDetailId(null)} />}
       {editPlace && <EditPlaceDialog tripId={trip.tripId} place={editPlace} days={days} onClose={() => setEditId(null)} />}
       {adding && current && (
         <AddPlaceDialog tripId={trip.tripId} day={current.day} existing={current.places} onClose={() => setAdding(false)} />
