@@ -6,6 +6,8 @@ type Settings = {
   theme: 'light' | 'dark' | null
   /** 지도 이동을 부드러운 애니메이션으로 할지(끄면 바로 이동) */
   animate: boolean
+  /** 화면 크기·safe area 진단 표시(임시) */
+  debug: boolean
 }
 
 const KEY = 'jj.settings'
@@ -14,9 +16,9 @@ const systemDark = () => matchMedia('(prefers-color-scheme: dark)').matches
 function load(): Settings {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    return { theme: s?.theme === 'light' || s?.theme === 'dark' ? s.theme : null, animate: s?.animate !== false }
+    return { theme: s?.theme === 'light' || s?.theme === 'dark' ? s.theme : null, animate: s?.animate !== false, debug: s?.debug === true }
   } catch {
-    return { theme: null, animate: true }
+    return { theme: null, animate: true, debug: false }
   }
 }
 

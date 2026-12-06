@@ -16,6 +16,7 @@ import { EditPlaceDialog } from './components/EditPlaceDialog'
 import { Icon } from './components/Icon'
 import { MapView } from './components/MapView'
 import { PasswordDialog } from './components/PasswordDialog'
+import { ScreenDebug } from './components/ScreenDebug'
 import { SettingsDialog } from './components/SettingsDialog'
 import { PlaceDetail } from './components/PlaceDetail'
 import { PlaceRow } from './components/PlaceRow'
@@ -41,7 +42,7 @@ export default function App() {
   const scrollTimer = useRef<number>(0)
   const [askPassword, setAskPassword] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const { dark } = useSettings()
+  const { dark, debug } = useSettings()
   const [toast, setToast] = useState<string | null>(null)
 
   const { days } = state
@@ -175,6 +176,7 @@ export default function App() {
         )}
       </div>
 
+      {debug && <ScreenDebug />}
       {settingsOpen && <SettingsDialog
           onClose={() => setSettingsOpen(false)}
           tripId={trip.tripId}

@@ -49,7 +49,7 @@ export function SettingsDialog({
   places: Place[]
   canMigrate: boolean
 }) {
-  const { dark, animate } = useSettings()
+  const { dark, animate, debug } = useSettings()
   const pending = countDefaultPhotos(places)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -78,6 +78,9 @@ export function SettingsDialog({
             </Row>
             <Row title="지도 이동 애니메이션" desc="끄면 지도가 날아가지 않고 바로 이동해요.">
               <Switch label="지도 이동 애니메이션" checked={animate} onChange={(v) => updateSettings({ animate: v })} />
+            </Row>
+            <Row title="화면 진단 (임시)" desc="화면 크기와 safe area 값을 화면에 보여 줘요.">
+              <Switch label="화면 진단" checked={debug} onChange={(v) => updateSettings({ debug: v })} />
             </Row>
             {canMigrate && pending > 0 && (
               <Row title="기본 사진 옮기기" desc={`저장소의 기본 사진 ${pending}장을 Firebase로 옮겨 앱에서 완전히 관리해요. 원본 파일은 그대로 둬요.`}>
