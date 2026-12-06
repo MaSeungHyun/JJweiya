@@ -166,8 +166,7 @@ export default function App() {
           <button
             onClick={() => (editing || isOwner() ? setEditing((v) => !v) : setAskPassword(true))}
             className={cn(
-              'absolute right-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-30 flex items-center gap-1.5 rounded-full px-4 py-3 text-sm font-semibold shadow-lg transition active:scale-95',
-              editing ? 'bg-brand text-white' : 'bg-card text-foreground ring-1 ring-line',
+              'absolute right-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-30 flex items-center gap-1.5 rounded-full bg-brand px-4 py-3 text-sm font-semibold text-white shadow-lg transition active:scale-95',
             )}
           >
             <Icon name={editing ? 'check' : 'pencil'} className="size-4" />
