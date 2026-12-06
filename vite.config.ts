@@ -13,8 +13,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'JJ',
-        short_name: 'JJ',
+        name: 'JJweiya',
+        short_name: 'JJweiya',
         description: '일본 도쿄 여행 가이드 웹앱',
         lang: 'ko',
         start_url: '/',
