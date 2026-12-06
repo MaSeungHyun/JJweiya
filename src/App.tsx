@@ -88,8 +88,8 @@ export default function App() {
 
   return (
     <DeviceFrame>
-      {/* 지도 레이어: 위(상태바 뒤)와 아래(홈 인디케이터 뒤) 모두 safe area 만큼 늘려 화면 끝까지 채운다. 아이폰 설치 앱은 상태바 투명 모드에서 fixed 의 기준이 어긋날 수 있어 따로 늘린다. */}
-      <div className="fixed inset-x-0 -top-[env(safe-area-inset-top)] -bottom-[env(safe-area-inset-bottom)] mx-auto max-w-md overflow-hidden bg-background">
+      {/* 지도 레이어: 위(상태바 뒤)와 아래(홈 인디케이터 뒤) 모두 늘려 화면 끝까지 채운다. 아래는 safe area 값이 0 으로 읽히거나 웹뷰 높이가 짧게 잡히는 순간에도 비지 않도록 최소 3.5rem 을 더 둔다(넘친 부분은 화면 밖이라 안 보인다). 아이폰 설치 앱은 상태바 투명 모드에서 fixed 의 기준이 어긋날 수 있어 따로 늘린다. */}
+      <div className="fixed inset-x-0 -top-[env(safe-area-inset-top)] -bottom-[max(env(safe-area-inset-bottom),3.5rem)] mx-auto max-w-md overflow-hidden bg-background">
         <MapView
           key={dark ? 'dark' : 'light'}
           places={current?.places ?? []}
@@ -134,7 +134,7 @@ export default function App() {
                 <TabsContent
                   key={d.day}
                   value={String(d.day)}
-                  className="px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+6rem)]"
+                  className="px-5 pt-4 pb-24"
                 >
                   <div className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold text-muted">
                     <p className="truncate">{d.title}</p>
@@ -160,7 +160,7 @@ export default function App() {
           )}
         </BottomSheet>
         {canEdit && (
-          <div className="pointer-events-auto absolute right-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-30 flex items-center gap-2">
+          <div className="pointer-events-auto absolute right-4 bottom-4 z-30 flex items-center gap-2">
             {editing && (
               <button
                 onClick={() => setAdding(true)}
