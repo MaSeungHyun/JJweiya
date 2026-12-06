@@ -13,17 +13,16 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0f0f11;
-    --foreground: #f4f4f5;
-    --muted: #9a9aa2;
-    --card: #1a1a1d;
-    --line: #2a2a2e;
-    --brand: #ff3d5c;
-    --brand-soft: #3a1119;
-    color-scheme: dark;
-  }
+/* 어느 쪽이든 settings.ts 가 <html data-theme> 를 정한다(설정이 없으면 시스템 설정). */
+:root[data-theme='dark'] {
+  --background: #0f0f11;
+  --foreground: #f4f4f5;
+  --muted: #9a9aa2;
+  --card: #1a1a1d;
+  --line: #2a2a2e;
+  --brand: #ff3d5c;
+  --brand-soft: #3a1119;
+  color-scheme: dark;
 }
 
 @theme inline {

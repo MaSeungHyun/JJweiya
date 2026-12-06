@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Place } from '../data'
 import { cameraForBounds, cameraForPoint, flyTo, stopFly, type Pad, type Size } from '../lib/camera'
 import { loadMaps } from '../lib/maps'
+import { isDark, useSettings } from '../lib/settings'
 
 type Props = {
   places: Place[]
@@ -43,6 +44,12 @@ export function MapView({ places, selectedId, onSelect }: Props) {
   const lastKey = useRef('')
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const { moveCamera } = useSettings()
+  const moveRef = useRef(moveCamera)
+  useEffect(() => {
+    moveRef.current = moveCamera
+    if (!moveCamera) stopFly()
+  }, [moveCamera])
   const onSelectRef = useRef(onSelect)
   useEffect(() => {
     onSelectRef.current = onSelect
@@ -59,7 +66,7 @@ export function MapView({ places, selectedId, onSelect }: Props) {
           google.maps.importLibrary('marker'),
         ])
         if (cancelled || !box.current) return
-        const dark = matchMedia('(prefers-color-scheme: dark)').matches
+        const dark = isDark()
         map.current = new Map(box.current, {
           center: TOKYO,
           zoom: 11,
@@ -123,7 +130,7 @@ export function MapView({ places, selectedId, onSelect }: Props) {
       const to = places.length === 1 ? cameraForPoint(places[0], 15, size, pad) : cameraForBounds(places, size, pad)
       // 처음 한 번은 바로 맞추고, 일차를 바꿀 때부터 날아간다.
       if (first.current) m.moveCamera(to)
-      else flyTo(m, to, size)
+      else if (moveRef.current) flyTo(m, to, size)
       first.current = false
     }
   }, [ready, places])
@@ -137,7 +144,7 @@ export function MapView({ places, selectedId, onSelect }: Props) {
     })
     const m = map.current
     const p = places.find((x) => x.id === selectedId)
-    if (m && p && box.current) {
+    if (m && p && box.current && moveRef.current) {
       const { size, pad } = viewport(box.current)
       flyTo(m, cameraForPoint(p, Math.min(16, Math.max(14, m.getZoom() ?? 14)), size, pad), size)
     }

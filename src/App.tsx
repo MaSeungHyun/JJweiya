@@ -16,12 +16,14 @@ import { EditPlaceDialog } from './components/EditPlaceDialog'
 import { Icon } from './components/Icon'
 import { MapView } from './components/MapView'
 import { PasswordDialog } from './components/PasswordDialog'
+import { SettingsDialog } from './components/SettingsDialog'
 import { PlaceDetail } from './components/PlaceDetail'
 import { PlaceRow } from './components/PlaceRow'
 import { Splash } from './components/Splash'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs'
 import { reorder, resolveTrip, shareUrl, useTrip, type LiveDay } from './lib/trip'
 import { isOwner } from './lib/owner'
+import { useSettings } from './lib/settings'
 import { cn } from './lib/utils'
 
 const trip = resolveTrip()
@@ -36,6 +38,8 @@ export default function App() {
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState(false)
   const [askPassword, setAskPassword] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const { dark } = useSettings()
   const [toast, setToast] = useState<string | null>(null)
 
   const { days } = state
@@ -67,8 +71,8 @@ export default function App() {
   return (
     <DeviceFrame>
       <div className="relative mx-auto h-dvh max-w-md overflow-hidden bg-background min-[820px]:h-full">
-        <MapView places={current?.places ?? []} selectedId={selectedId} onSelect={setSelectedId} />
-        <TopBar onShare={share} canShare={state.status !== 'local'} />
+        <MapView key={dark ? 'dark' : 'light'} places={current?.places ?? []} selectedId={selectedId} onSelect={setSelectedId} />
+        <TopBar onShare={share} canShare={state.status !== 'local'} onSettings={() => setSettingsOpen(true)} />
         {toast && (
           <p className="pointer-events-none absolute top-[calc(env(safe-area-inset-top)+4.25rem)] left-1/2 z-30 -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-xs font-semibold whitespace-nowrap text-background shadow-lg min-[820px]:top-24">
             {toast}
@@ -148,6 +152,7 @@ export default function App() {
         )}
       </div>
 
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {askPassword && (
         <PasswordDialog
           onClose={() => setAskPassword(false)}
@@ -244,7 +249,7 @@ function Missing() {
   )
 }
 
-function TopBar({ onShare, canShare }: { onShare: () => void; canShare: boolean }) {
+function TopBar({ onShare, canShare, onSettings }: { onShare: () => void; canShare: boolean; onSettings: () => void }) {
   return (
     <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] min-[820px]:pt-12">
       <div className="flex items-center gap-2 rounded-full bg-background/90 py-1.5 pr-1.5 pl-4 shadow-md ring-1 ring-line backdrop-blur">
@@ -262,6 +267,13 @@ function TopBar({ onShare, canShare }: { onShare: () => void; canShare: boolean 
           </button>
         )}
       </div>
+      <button
+        onClick={onSettings}
+        aria-label="설정"
+        className="pointer-events-auto absolute top-[calc(env(safe-area-inset-top)+0.75rem)] right-4 flex size-11 items-center justify-center rounded-full bg-background/90 text-foreground shadow-md ring-1 ring-line backdrop-blur active:scale-95 min-[820px]:top-12"
+      >
+        <Icon name="settings" />
+      </button>
     </header>
   )
 }
