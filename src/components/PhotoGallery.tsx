@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Photo } from '../photos'
+import { webpOf, type Photo } from '../photos'
 import { Icon } from './Icon'
 import { SmartImage } from './ui/skeleton'
 
@@ -41,7 +41,7 @@ export function PhotoGallery({
               aria-label={`${name} 사진 ${i + 1} 크게 보기`}
               className="relative block size-32 overflow-hidden rounded-xl bg-card ring-1 ring-line active:scale-[0.97]"
             >
-              <SmartImage src={ph.src} alt="" loading="lazy" className="size-full object-cover" />
+              <SmartImage src={webpOf(ph.src)} alt="" loading="lazy" className="size-full object-cover" />
             </button>
             {onRemove && (
               <button
@@ -101,7 +101,7 @@ function Lightbox({ photos, start, onClose }: { photos: Photo[]; start: number; 
       >
         {photos.map((ph) => (
           <div key={ph.src} className="flex w-full shrink-0 snap-center items-center justify-center">
-            <img src={ph.src} alt="" className="max-h-full max-w-full object-contain" />
+            <img src={webpOf(ph.src)} alt="" className="max-h-full max-w-full object-contain" />
           </div>
         ))}
       </div>

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { mapUrl, type Place } from '../data'
 import { isOwner } from '../lib/owner'
 import { hidePhoto, removeUserPhoto, uploadPlacePhoto } from '../lib/trip'
-import { photos, thumbOf } from '../photos'
+import { photos, thumbOf, webpOf } from '../photos'
 import { Icon } from './Icon'
 import { PasswordDialog } from './PasswordDialog'
 import { PhotoGallery } from './PhotoGallery'
@@ -73,7 +73,7 @@ export function PlaceDetail({
       <div className="relative aspect-square max-h-[55%] w-full shrink-0 overflow-hidden bg-brand-soft">
         {hero ? (
           <SmartImage
-            src={hero}
+            src={webpOf(hero)}
             placeholder={hero === photos[place.id]?.[0]?.src ? thumbOf(place.id) : undefined}
             alt={place.name}
             className="size-full object-cover object-[50%_35%]"
