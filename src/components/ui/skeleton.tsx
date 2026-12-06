@@ -10,7 +10,16 @@ export function Skeleton({ className, ...props }: ComponentProps<'div'>) {
  * 이미지가 뜰 때까지 같은 자리에 스켈레톤을 깔아 두는 <img>.
  * 부모는 `relative` 에 크기가 정해져 있어야 한다(스켈레톤이 부모를 가득 채운다).
  */
-export function SmartImage({ className, onLoad, onError, ...props }: ComponentProps<'img'>) {
+export function SmartImage({
+  className,
+  onLoad,
+  onError,
+  placeholder,
+  ...props
+}: ComponentProps<'img'> & {
+  /** 큰 사진이 올 때까지 대신 깔아 둘 작은 사진(이미 받아 둔 썸네일). 흐리게 보인다. */
+  placeholder?: string
+}) {
   const ref = useRef<HTMLImageElement>(null)
   const [loaded, setLoaded] = useState(false)
 
@@ -21,7 +30,11 @@ export function SmartImage({ className, onLoad, onError, ...props }: ComponentPr
 
   return (
     <>
-      {!loaded && <Skeleton className="absolute inset-0 rounded-none" />}
+      {placeholder ? (
+        <img src={placeholder} alt="" aria-hidden className={cn(className, 'absolute inset-0 scale-105 blur-md')} />
+      ) : (
+        !loaded && <Skeleton className="absolute inset-0 rounded-none" />
+      )}
       <img
         ref={ref}
         {...props}
@@ -33,7 +46,7 @@ export function SmartImage({ className, onLoad, onError, ...props }: ComponentPr
           setLoaded(true) // 깨진 이미지에서 스켈레톤이 영원히 깜빡이지 않게
           onError?.(e)
         }}
-        className={cn('transition-opacity duration-300', !loaded && 'opacity-0', className)}
+        className={cn('relative transition-opacity duration-300', !loaded && 'opacity-0', className)}
       />
     </>
   )
