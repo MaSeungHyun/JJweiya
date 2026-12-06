@@ -100,7 +100,7 @@ export default function App() {
       </div>
 
       {/* UI 레이어: 버튼, 시트, 안내문. 늘리지 않고 safe area 안쪽에 둔다. 빈 곳은 눌러도 아래 지도로 전달된다. */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 mx-auto h-dvh max-w-md min-[820px]:inset-y-0 min-[820px]:h-auto">
+      <div className="pointer-events-none fixed inset-x-0 top-0 mx-auto h-[var(--app-h,100dvh)] max-w-md min-[820px]:inset-y-0 min-[820px]:h-auto">
         <TopBar onShare={share} canShare={state.status !== 'local'} onSettings={() => setSettingsOpen(true)} />
         {toast && (
           <p className="pointer-events-none absolute top-[calc(env(safe-area-inset-top)+4.25rem)] left-1/2 z-30 -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-xs font-semibold whitespace-nowrap text-background shadow-lg min-[820px]:top-24">
