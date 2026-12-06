@@ -14,7 +14,6 @@ import {
 } from 'firebase/firestore'
 import { useEffect, useMemo, useState } from 'react'
 import type { Place } from '../data'
-import { photos } from '../photos'
 import { seedDays } from '../seed'
 import { stations as seedStations } from '../stations'
 import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage'
@@ -197,37 +196,6 @@ export async function uploadPlacePhoto(tripId: string, placeId: string, file: Fi
   })
   const photo = await putPhoto(tripId, placeId, blob)
   await updateDoc(doc(db, 'trips', tripId, 'places', placeId), { userPhotos: arrayUnion(photo) })
-}
-
-type Job = { placeId: string; src: string }
-function defaultPhotoJobs(places: Place[]): Job[] {
-  return places.flatMap((p) =>
-    (photos[p.id] ?? []).filter((ph) => !p.hiddenPhotos?.includes(ph.src)).map((ph) => ({ placeId: p.id, src: ph.src })),
-  )
-}
-
-/** 아직 Firebase 로 옮기지 않은 기본 사진 수 */
-export const countDefaultPhotos = (places: Place[]) => defaultPhotoJobs(places).length
-
-/**
- * 저장소(public/photos)의 기본 사진을 WebP 로 줄여 Storage 에 올리고, 원본은 "가림" 처리한다. 원본 파일은 그대로 둔다.
- * 사진 한 장마다 올리고 → 문서에 반영하므로, 중간에 끊겨도 다시 하면 남은 것만 이어서 옮긴다.
- */
-export async function migrateDefaultPhotos(tripId: string, places: Place[], onProgress: (done: number, total: number) => void) {
-  if (!db) throw new Error('사진 저장소가 설정되지 않았어요.')
-  const jobs = defaultPhotoJobs(places)
-  onProgress(0, jobs.length)
-  let done = 0
-  for (const j of jobs) {
-    const res = await fetch(j.src)
-    if (!res.ok) throw new Error(`${j.src} 를 불러오지 못했어요.`)
-    const photo = await putPhoto(tripId, j.placeId, await shrink(await res.blob()))
-    await updateDoc(doc(db, 'trips', tripId, 'places', j.placeId), {
-      userPhotos: arrayUnion(photo),
-      hiddenPhotos: arrayUnion(j.src),
-    })
-    onProgress(++done, jobs.length)
-  }
 }
 
 /** 기본(파일) 사진은 지울 수 없으니 장소 문서에 "가림" 표시를 남긴다. */

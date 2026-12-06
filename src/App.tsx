@@ -16,7 +16,6 @@ import { EditPlaceDialog } from './components/EditPlaceDialog'
 import { Icon } from './components/Icon'
 import { MapView } from './components/MapView'
 import { PasswordDialog } from './components/PasswordDialog'
-import { ScreenDebug } from './components/ScreenDebug'
 import { SettingsDialog } from './components/SettingsDialog'
 import { PlaceDetail } from './components/PlaceDetail'
 import { PlaceRow } from './components/PlaceRow'
@@ -25,7 +24,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs'
 import { removePlace, reorder, resolveTrip, shareUrl, useTrip, type LiveDay } from './lib/trip'
 import { isOwner } from './lib/owner'
 import { storageEnabled } from './lib/firebase'
-import { useIsDark, useSettingsStore } from './stores/useSettingsStore'
+import { useIsDark } from './stores/useSettingsStore'
 import { useUiStore } from './stores/useUiStore'
 
 const trip = resolveTrip()
@@ -39,7 +38,6 @@ export default function App() {
   } = useUiStore()
   const scrollTimer = useRef<number>(0)
   const dark = useIsDark()
-  const debug = useSettingsStore((s) => s.debug)
 
   const { days } = state
   const canEdit = state.status === 'ready'
@@ -176,13 +174,7 @@ export default function App() {
         )}
       </div>
 
-      {debug && <ScreenDebug />}
-      {settingsOpen && <SettingsDialog
-          onClose={() => setSettingsOpen(false)}
-          tripId={trip.tripId}
-          places={allPlaces}
-          canMigrate={canEdit && storageEnabled}
-        />}
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {askPassword && (
         <PasswordDialog
           onClose={() => setAskPassword(false)}

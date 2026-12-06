@@ -8,9 +8,7 @@ type SettingsState = {
   theme: Theme
   /** 지도 이동을 부드러운 애니메이션으로 할지(끄면 바로 이동) */
   animate: boolean
-  /** 화면 크기·safe area 진단 표시(임시) */
-  debug: boolean
-  set: (patch: Partial<Pick<SettingsState, 'theme' | 'animate' | 'debug'>>) => void
+  set: (patch: Partial<Pick<SettingsState, 'theme' | 'animate'>>) => void
 }
 
 export const resolveDark = (theme: Theme) => (theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches)
@@ -20,12 +18,11 @@ export const useSettingsStore = create<SettingsState>()(
     (set) => ({
       theme: null,
       animate: true,
-      debug: false,
       set: (patch) => set(patch),
     }),
     {
       name: 'jj.settings.v2',
-      partialize: ({ theme, animate, debug }) => ({ theme, animate, debug }),
+      partialize: ({ theme, animate }) => ({ theme, animate }),
     },
   ),
 )
