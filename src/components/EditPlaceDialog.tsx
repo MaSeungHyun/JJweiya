@@ -51,7 +51,7 @@ export function EditPlaceDialog({ tripId, place, days, onClose }: Props) {
           <DialogDescription className="sr-only">이름, 종류, 일차, 메모, 노선을 고칩니다.</DialogDescription>
         </div>
 
-        <div className="space-y-4 overflow-y-auto px-5 pb-4">
+        <div className="space-y-4 overflow-y-auto overscroll-contain px-5 pb-4">
           <div>
             <Label>이름</Label>
             <input className={field} value={name} onChange={(e) => setName(e.target.value)} />

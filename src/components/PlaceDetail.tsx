@@ -75,7 +75,7 @@ export function PlaceDetail({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex flex-col bg-background"
+      className="fixed inset-0 z-40 flex flex-col overflow-hidden overscroll-none bg-background"
       style={{ animation: 'slide-up 280ms ease-out both' }}
     >
       <div className="relative aspect-square max-h-[55%] w-full shrink-0 overflow-hidden bg-brand-soft">
@@ -104,7 +104,7 @@ export function PlaceDetail({
         </button>
       </div>
 
-      <div className="relative -mt-8 flex-1 space-y-6 overflow-y-auto px-5 pt-0 pb-[max(2rem,var(--safe-area-bottom))] [scrollbar-width:none]">
+      <div className="relative -mt-8 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 pt-0 pb-[max(2rem,var(--safe-area-bottom))] [scrollbar-width:none]">
         <header>
           {(place.area || place.time) && (
             <p className="text-sm font-semibold text-brand">

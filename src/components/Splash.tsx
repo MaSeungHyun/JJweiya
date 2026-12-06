@@ -14,7 +14,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
     <div
       role="status"
       aria-label="도쿄 여행 가이드 불러오는 중"
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-background"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 overflow-hidden overscroll-none bg-background"
       style={{ animation: `fade-out ${FADE_MS}ms ease-in ${SPLASH_MS - FADE_MS}ms forwards` }}
     >
       <div

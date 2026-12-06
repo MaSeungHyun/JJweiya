@@ -1,27 +1,112 @@
 import { useEffect, type RefObject } from 'react'
 
 /**
- * 화면을 꽉 채운 셸(fixed inset-0)을 보이는 뷰포트에 붙여 둔다.
- * 키보드나 주소창 때문에 페이지가 밀리면 맨 위로 되돌리고, 비주얼 뷰포트가 내려간 만큼 셸을 같이 내린다.
+ * 문서는 스크롤하지 않고, 목록·시트·사진처럼 넘치는 영역만 스크롤한다.
+ * 설치한 앱을 켤 때 iOS 가 페이지를 상태바만큼 내려 두는 경우가 있어
+ * 로드와 복귀 때 스크롤을 0 으로 되돌린다.
+ * 지도와 손잡이(touch-action: none)는 브라우저 기본 스크롤 대신 자체 제스처를 쓰므로 막지 않는다.
  */
 export function usePinViewport(shell: RefObject<HTMLElement | null>) {
   useEffect(() => {
-    const el = shell.current
-    const viewport = window.visualViewport
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
+
     const pin = () => {
       window.scrollTo(0, 0)
-      if (!el) return
-      const offset = window.visualViewport?.offsetTop ?? 0
-      el.style.transform = offset > 0 ? `translateY(${offset}px)` : ''
+      document.documentElement.scrollTop = 0
+      document.body.scrollTop = 0
+      if (shell.current) {
+        shell.current.style.transform = ''
+        shell.current.scrollTop = 0
+      }
     }
-    viewport?.addEventListener('resize', pin)
+
+    let x = 0
+    let y = 0
+    const onTouchStart = (e: TouchEvent) => {
+      const t = e.touches[0]
+      if (!t) return
+      x = t.clientX
+      y = t.clientY
+    }
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return
+      const t = e.touches[0]
+      if (!t) return
+      const dx = x - t.clientX
+      const dy = y - t.clientY
+      x = t.clientX
+      y = t.clientY
+      if (gestureStaysInside(e.target, dx, dy)) return
+      if (e.cancelable) e.preventDefault()
+    }
+    const onWheel = (e: WheelEvent) => {
+      if (gestureStaysInside(e.target, e.deltaX, e.deltaY)) return
+      e.preventDefault()
+    }
+
+    pin()
+    const timers = [0, 60, 300, 800].map((ms) => window.setTimeout(pin, ms))
+    const viewport = window.visualViewport
     viewport?.addEventListener('scroll', pin)
+    viewport?.addEventListener('resize', pin)
     window.addEventListener('scroll', pin)
+    window.addEventListener('resize', pin)
+    window.addEventListener('pageshow', pin)
+    window.addEventListener('orientationchange', pin)
+    document.addEventListener('visibilitychange', pin)
+    document.addEventListener('touchstart', onTouchStart, { passive: true })
+    document.addEventListener('touchmove', onTouchMove, { passive: false })
+    window.addEventListener('wheel', onWheel, { passive: false })
+
     return () => {
-      viewport?.removeEventListener('resize', pin)
+      for (const t of timers) window.clearTimeout(t)
       viewport?.removeEventListener('scroll', pin)
+      viewport?.removeEventListener('resize', pin)
       window.removeEventListener('scroll', pin)
-      if (el) el.style.transform = ''
+      window.removeEventListener('resize', pin)
+      window.removeEventListener('pageshow', pin)
+      window.removeEventListener('orientationchange', pin)
+      document.removeEventListener('visibilitychange', pin)
+      document.removeEventListener('touchstart', onTouchStart)
+      document.removeEventListener('touchmove', onTouchMove)
+      window.removeEventListener('wheel', onWheel)
+      if (shell.current) shell.current.style.transform = ''
     }
   }, [shell])
+}
+
+function scrollable(value: string) {
+  return value === 'auto' || value === 'scroll' || value === 'overlay'
+}
+
+/** scrollDelta > 0 이면 끝쪽(아래·오른쪽)으로 더 본다. */
+function canScroll(el: Element, axis: 'x' | 'y', scrollDelta: number) {
+  if (Math.abs(scrollDelta) < 0.5) return false
+  const style = getComputedStyle(el)
+  const overflow = axis === 'y' ? style.overflowY : style.overflowX
+  if (!scrollable(overflow)) return false
+  if (axis === 'y') {
+    const max = el.scrollHeight - el.clientHeight
+    if (max <= 1) return false
+    return scrollDelta > 0 ? el.scrollTop < max - 1 : el.scrollTop > 0
+  }
+  const max = el.scrollWidth - el.clientWidth
+  if (max <= 1) return false
+  return scrollDelta > 0 ? el.scrollLeft < max - 1 : el.scrollLeft > 0
+}
+
+function keepsGesture(el: Element) {
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return true
+  if (el instanceof HTMLElement && (el.isContentEditable || el.dataset.gesture === 'map')) return true
+  return getComputedStyle(el).touchAction === 'none'
+}
+
+/** 목록·시트·사진 줄처럼 그 방향으로 스크롤할 수 있거나, 지도·손잡이처럼 제스처를 직접 처리하면 true. */
+function gestureStaysInside(target: EventTarget | null, dx: number, dy: number) {
+  let el = target instanceof Element ? target : null
+  while (el && el !== document.body && el !== document.documentElement) {
+    if (keepsGesture(el) || canScroll(el, 'y', dy) || canScroll(el, 'x', dx)) return true
+    el = el.parentElement
+  }
+  return false
 }

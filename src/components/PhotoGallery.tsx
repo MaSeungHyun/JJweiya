@@ -32,7 +32,7 @@ export function PhotoGallery({
         </h2>
         {action}
       </div>
-      <ul className="-mx-5 flex snap-x scroll-px-5 gap-2.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
+      <ul className="-mx-5 flex snap-x scroll-px-5 gap-2.5 overflow-x-auto overscroll-contain px-5 pb-1 [scrollbar-width:none]">
         {leading && <li className="shrink-0 snap-start">{leading}</li>}
         {photos.map((ph, i) => (
           <li key={ph.src} className="relative shrink-0 snap-start">
@@ -81,7 +81,7 @@ function Lightbox({ photos, start, onClose }: { photos: Photo[]; start: number; 
   }, [onClose])
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="사진 크게 보기" className="fixed inset-0 z-[70] flex flex-col bg-black">
+    <div role="dialog" aria-modal="true" aria-label="사진 크게 보기" className="fixed inset-0 z-[70] flex flex-col overflow-hidden overscroll-none bg-black">
       <div className="flex items-center justify-between px-4 pt-[max(0.75rem,var(--safe-area-top))] pb-2 text-white min-[820px]:pt-12">
         <span className="text-sm font-semibold">
           {index + 1} / {photos.length}
@@ -97,7 +97,7 @@ function Lightbox({ photos, start, onClose }: { photos: Photo[]; start: number; 
       <div
         ref={scroller}
         onScroll={(e) => setIndex(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
-        className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
+        className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-contain [scrollbar-width:none]"
       >
         {photos.map((ph) => (
           <div key={ph.src} className="flex w-full shrink-0 snap-center items-center justify-center">

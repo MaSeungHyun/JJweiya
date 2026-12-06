@@ -98,8 +98,8 @@ export default function App() {
   return (
     <DeviceFrame>
       {/* 메인 셸: 화면 전체를 fixed inset-0 로 채운다(vh/lvh/innerHeight 계산 없음). 지도·시트 배경은 끝까지, 버튼과 시트 안쪽 여백만 safe area 변수로 띄운다. */}
-      <main ref={shellRef} className="fixed inset-0 mx-auto max-w-md touch-none overflow-hidden overscroll-none bg-card">
-      <div className="absolute inset-0 overflow-hidden bg-card">
+      <main ref={shellRef} className="app-shell fixed inset-0 mx-auto max-w-md overscroll-none bg-card">
+      <div className="scroll-lock absolute inset-0 bg-card">
         <MapView
           key={dark ? 'dark' : 'light'}
           places={current?.places ?? []}
@@ -110,7 +110,7 @@ export default function App() {
       </div>
 
       {/* UI 레이어: 버튼, 시트, 안내문. 빈 곳은 눌러도 아래 지도로 전달된다. */}
-      <div className="pointer-events-none absolute inset-0">
+      <div className="scroll-lock pointer-events-none absolute inset-0">
         <TopBar onShare={share} canShare={state.status !== 'local'} onSettings={() => setSettingsOpen(true)} />
         {toast && (
           <p className="pointer-events-none absolute top-[calc(var(--safe-area-top)+4.25rem)] left-1/2 z-30 -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-xs font-semibold whitespace-nowrap text-background shadow-lg min-[820px]:top-24">

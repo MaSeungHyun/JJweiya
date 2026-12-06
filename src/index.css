@@ -45,17 +45,33 @@
   --safe-area-left: env(safe-area-inset-left, 0px);
 }
 
+/* 문서 자체는 화면 높이를 넘지 않는다. 100vh / 100lvh 로 키우면 설치한 앱이
+   상태바만큼 길어져, 켤 때부터 전체가 스크롤된 채로 열린다. */
+html,
+body,
+#root {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overflow: clip;
+  overscroll-behavior: none;
+}
+
+/* hidden 은 스크롤 상자를 만들어, 접힌 시트가 화면 아래로 나가면 껍데기 전체가 스크롤된다.
+   clip 은 넘친 부분만 자르고 스크롤은 되지 않게 한다. */
+.app-shell,
+.scroll-lock {
+  overflow: hidden;
+  overflow: clip;
+}
+
 @media (display-mode: standalone), (display-mode: fullscreen) {
   :root {
     --safe-area-top: calc(env(safe-area-inset-top, 0px) + 8px);
   }
-}
-
-html,
-body,
-#root {
-  height: 100%;
-  min-height: 100dvh;
 }
 
 /* iOS 26 사파리는 상단·하단 바 색을 html/body 배경에서 가져온다(theme-color 는 무시). 투명으로 두면 흰색/검정이 된다. */

@@ -214,7 +214,7 @@ export function AddPlaceDialog({ tripId, day, existing, onClose }: Props) {
           </button>
         </form>
 
-        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 pb-[1rem]">
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-5 pb-[1rem]">
           {busy === 'search' && [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[4.25rem] rounded-2xl" />)}
           {error && <p className="rounded-xl bg-brand-soft p-3 text-sm text-brand">{error}</p>}
           {!results &&

@@ -36,7 +36,7 @@ export function DialogContent({ className, children, ...props }: ComponentProps<
       <DialogPrimitive.Overlay className="fixed inset-0 z-[60] bg-black/50" />
       <DialogPrimitive.Content
         className={cn(
-          'fixed inset-x-0 bottom-0 z-[61] mx-auto flex max-h-[88%] max-w-md flex-col rounded-t-[1.75rem] bg-background pb-[var(--safe-area-bottom)] shadow-2xl outline-none',
+          'fixed inset-x-0 bottom-0 z-[61] mx-auto flex max-h-[88%] max-w-md flex-col overflow-hidden rounded-t-[1.75rem] bg-background pb-[var(--safe-area-bottom)] shadow-2xl outline-none',
           className,
         )}
         style={{
