@@ -1,5 +1,5 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { useContext, type ComponentProps } from 'react'
+import { useContext, useEffect, useState, type ComponentProps } from 'react'
 import { FrameContext } from '../../frameContext'
 import { cn } from '../../lib/utils'
 import { Icon } from '../Icon'
@@ -10,8 +10,27 @@ export const Dialog = DialogPrimitive.Root
 export const DialogTitle = DialogPrimitive.Title
 export const DialogDescription = DialogPrimitive.Description
 
+// 모바일에서 화면 키보드가 올라온 높이. 키보드는 고정(fixed) 요소를 밀어 올려 주지 않아서, 이만큼 직접 띄운다.
+function useKeyboardInset() {
+  const [inset, setInset] = useState(0)
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const update = () => setInset(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)))
+    update()
+    vv.addEventListener('resize', update)
+    vv.addEventListener('scroll', update)
+    return () => {
+      vv.removeEventListener('resize', update)
+      vv.removeEventListener('scroll', update)
+    }
+  }, [])
+  return inset
+}
+
 export function DialogContent({ className, children, ...props }: ComponentProps<typeof DialogPrimitive.Content>) {
   const frame = useContext(FrameContext)
+  const keyboard = useKeyboardInset()
   return (
     <DialogPrimitive.Portal container={frame}>
       <DialogPrimitive.Overlay className="fixed inset-0 z-[60] bg-black/50" />
@@ -20,7 +39,10 @@ export function DialogContent({ className, children, ...props }: ComponentProps<
           'fixed inset-x-0 bottom-0 z-[61] mx-auto flex max-h-[88%] max-w-md flex-col rounded-t-[1.75rem] bg-background shadow-2xl outline-none',
           className,
         )}
-        style={{ animation: 'slide-up 240ms ease-out both' }}
+        style={{
+          animation: 'slide-up 240ms ease-out both',
+          ...(keyboard > 0 && { bottom: keyboard, maxHeight: `calc(100% - ${keyboard}px - 0.5rem)` }),
+        }}
         {...props}
       >
         {children}
