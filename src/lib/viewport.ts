@@ -25,9 +25,27 @@ export function usePinViewport(shell: RefObject<HTMLElement | null>) {
       log.push(`${window.innerHeight}@${Math.round(performance.now() - t0)}`)
     }
 
+    // iOS 사파리 탭은 문서가 상태바 아래에서 시작하고 100lvh 도 화면 맨 아래까지 닿지 않는다(실측: 화면 874, lvh 754).
+    // 툴바 밑에 비치는 부분까지 채우려고 #root 를 (화면 높이 - lvh) 만큼 더 늘린다. 조금 넘쳐도 화면 밖이라 보이지 않는다.
+    const standalone =
+      (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+      matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches
+    const iosTab = !standalone && navigator.maxTouchPoints > 0 && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)
+    const probe = document.createElement('div')
+    probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;top:0;height:100lvh;width:0'
+    const extend = () => {
+      if (!iosTab) return
+      if (!probe.isConnected) document.body.appendChild(probe)
+      const lvh = probe.getBoundingClientRect().height
+      const screenH = window.innerHeight > window.innerWidth ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height)
+      const extra = Math.max(0, Math.round(screenH - lvh))
+      document.documentElement.style.setProperty('--root-extra', `${extra}px`)
+    }
+
     // #root 아래쪽 중 툴바(사파리)·키보드에 가려 안 보이는 높이. 떠 있는 버튼과 다이얼로그를 그만큼 올린다.
     const measure = () => {
       note()
+      extend()
       const root = document.getElementById('root')
       const vv = window.visualViewport
       if (!root) return
@@ -97,6 +115,7 @@ export function usePinViewport(shell: RefObject<HTMLElement | null>) {
       document.removeEventListener('touchstart', onTouchStart)
       document.removeEventListener('touchmove', onTouchMove)
       window.removeEventListener('wheel', onWheel)
+      probe.remove()
       if (shell.current) shell.current.style.transform = ''
     }
   }, [shell])
