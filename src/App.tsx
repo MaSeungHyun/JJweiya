@@ -86,7 +86,7 @@ export default function App() {
 
   return (
     <DeviceFrame>
-      <div className="relative mx-auto h-dvh max-w-md overflow-hidden bg-background min-[820px]:h-full">
+      <div className="fixed inset-0 mx-auto max-w-md overflow-hidden bg-background">
         <MapView
           key={dark ? 'dark' : 'light'}
           places={current?.places ?? []}
