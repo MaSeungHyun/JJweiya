@@ -25,6 +25,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs'
 import { removePlace, reorder, resolveTrip, shareUrl, useTrip, type LiveDay } from './lib/trip'
 import { isOwner } from './lib/owner'
 import { prefetchImages } from './lib/prefetch'
+import { usePinViewport } from './lib/viewport'
 import { heroOf, thumbOf } from './photos'
 import { storageEnabled } from './lib/firebase'
 import { useIsDark } from './stores/useSettingsStore'
@@ -40,6 +41,8 @@ export default function App() {
     setDay, setSelectedId, setFollowId, setDetailId, setEditId, setAdding, setEditing, setAskPassword, setSettingsOpen, setToast,
   } = useUiStore()
   const scrollTimer = useRef<number>(0)
+  const shellRef = useRef<HTMLElement>(null)
+  usePinViewport(shellRef)
   const dark = useIsDark()
 
   const { days } = state
@@ -94,11 +97,9 @@ export default function App() {
 
   return (
     <DeviceFrame>
-      {/* 레이아웃 모델(웹·PWA 공통): 배경 레이어는 fixed 로 화면 끝까지, 버튼만 env(safe-area-inset-*) 안쪽에 둔다.
-          높이는 top/bottom 0(= 보이는 뷰포트)이고, 설치 앱에서만 viewport.ts 가 정해 주는 --app-h 가 최소 높이가 되어 웹뷰가 짧게 잡혀도 화면 끝까지 채운다.
-          사파리 탭(iOS 26)은 fixed 를 툴바 위(레이아웃 뷰포트)까지만 그리므로, 그 밖의 띠는 아래 상단 띠와 html 배경색으로 이어 붙인다. */}
-      {/* 지도 레이어(배경): 상태바 뒤와 시트 아래로 넘치게 깔아 둔다. 색은 지도 땅 색에 가까운 card 토큰. */}
-      <div className="fixed inset-x-0 -top-[env(safe-area-inset-top)] bottom-0 mx-auto min-h-[calc(var(--app-h,0px)+env(safe-area-inset-top)+3.5rem)] max-w-md overflow-hidden bg-card min-[820px]:inset-y-0 min-[820px]:min-h-0">
+      {/* 메인 셸: 화면 전체를 fixed inset-0 로 채운다(vh/lvh/innerHeight 계산 없음). 지도·시트 배경은 끝까지, 버튼과 시트 안쪽 여백만 safe area 변수로 띄운다. */}
+      <main ref={shellRef} className="fixed inset-0 mx-auto max-w-md touch-none overflow-hidden overscroll-none bg-card">
+      <div className="absolute inset-0 overflow-hidden bg-card">
         <MapView
           key={dark ? 'dark' : 'light'}
           places={current?.places ?? []}
@@ -108,11 +109,11 @@ export default function App() {
         />
       </div>
 
-      {/* UI 레이어: 웹은 보이는 영역(dvh)만큼만 잡고, 버튼은 safe area 만큼 안쪽에 둔다(컨테이너 패딩 없음). PWA 는 --app-h 로 화면을 채운다. 빈 곳은 눌러도 아래 지도로 전달된다. */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 bottom-0 mx-auto min-h-[var(--app-h,0px)] max-w-md min-[820px]:min-h-0">
+      {/* UI 레이어: 버튼, 시트, 안내문. 빈 곳은 눌러도 아래 지도로 전달된다. */}
+      <div className="pointer-events-none absolute inset-0">
         <TopBar onShare={share} canShare={state.status !== 'local'} onSettings={() => setSettingsOpen(true)} />
         {toast && (
-          <p className="pointer-events-none absolute top-[calc(env(safe-area-inset-top)+4.25rem)] left-1/2 z-30 -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-xs font-semibold whitespace-nowrap text-background shadow-lg min-[820px]:top-24">
+          <p className="pointer-events-none absolute top-[calc(var(--safe-area-top)+4.25rem)] left-1/2 z-30 -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-xs font-semibold whitespace-nowrap text-background shadow-lg min-[820px]:top-24">
             {toast}
           </p>
         )}
@@ -144,7 +145,7 @@ export default function App() {
                 <TabsContent
                   key={d.day}
                   value={String(d.day)}
-                  className="px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+6rem)]"
+                  className="px-5 pt-4 pb-24"
                 >
                   <div className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold text-muted">
                     <p className="truncate">{d.title}</p>
@@ -186,7 +187,7 @@ export default function App() {
           </BottomSheet>
         )}
         {canEdit && (
-          <div className="pointer-events-auto absolute right-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-30 flex items-center gap-2 standalone:bottom-[env(safe-area-inset-bottom)]">
+          <div className="pointer-events-auto absolute right-4 bottom-[max(1rem,var(--safe-area-bottom))] z-30 flex items-center gap-2">
             {editing && (
               <button
                 onClick={() => setAdding(true)}
@@ -206,9 +207,7 @@ export default function App() {
           </div>
         )}
       </div>
-
-      {/* 사파리 탭 전용 상단 띠: iOS 26 사파리는 맨 위에 붙은 넓은 fixed 요소의 배경색으로 상태바를 칠한다. 지도 색(card)으로 맞춰 상태바와 지도가 이어 보이게 한다. 설치 앱은 상태바 뒤까지 지도가 그려지므로 숨긴다. */}
-      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-10 h-3 bg-card standalone:hidden min-[820px]:hidden" />
+      </main>
 
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {askPassword && (
@@ -327,7 +326,7 @@ function Missing() {
 
 function TopBar({ onShare, canShare, onSettings }: { onShare: () => void; canShare: boolean; onSettings: () => void }) {
   return (
-    <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] min-[820px]:pt-12">
+    <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center px-4 pt-[max(0.75rem,var(--safe-area-top))] min-[820px]:pt-12">
       <div className="flex items-center gap-2 rounded-full bg-background/90 py-1.5 pr-1.5 pl-4 shadow-md ring-1 ring-line backdrop-blur">
         <span className="size-2.5 rounded-full bg-brand" />
         <h1 className="text-sm font-bold">
@@ -346,7 +345,7 @@ function TopBar({ onShare, canShare, onSettings }: { onShare: () => void; canSha
       <button
         onClick={onSettings}
         aria-label="설정"
-        className="pointer-events-auto absolute top-[calc(env(safe-area-inset-top)+0.75rem)] right-4 flex size-11 items-center justify-center rounded-full bg-background/90 text-foreground shadow-md ring-1 ring-line backdrop-blur active:scale-95 min-[820px]:top-12"
+        className="pointer-events-auto absolute top-[max(0.75rem,var(--safe-area-top))] right-4 flex size-11 items-center justify-center rounded-full bg-background/90 text-foreground shadow-md ring-1 ring-line backdrop-blur active:scale-95 min-[820px]:top-12"
       >
         <Icon name="settings" />
       </button>

@@ -6,14 +6,8 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content"
     />
-    <script>
-      // 설치한 PWA 표시(첫 페인트 전). 웹·PWA 모두 viewport-fit=cover 라서 배경은 상태바·툴바 뒤까지 채우고, 버튼은 safe area 안쪽에 둔다.
-      if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) {
-        document.documentElement.classList.add('standalone')
-      }
-    </script>
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0f0f11" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />

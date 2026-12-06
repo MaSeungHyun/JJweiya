@@ -62,7 +62,7 @@ export function BottomSheet({
     <div ref={wrap} className="pointer-events-none absolute inset-0 z-20">
       <section
         className={cn(
-          'pointer-events-auto absolute inset-x-0 bottom-0 flex flex-col after:absolute after:inset-x-0 after:top-full after:h-[max(env(safe-area-inset-bottom),3.5rem)] after:bg-background rounded-t-[1.75rem] bg-background shadow-[0_-8px_30px_-6px_rgba(0,0,0,0.25)] ring-1 ring-line',
+          'pointer-events-auto absolute inset-x-0 bottom-0 flex max-h-[86dvh] flex-col rounded-t-[1.75rem] bg-background shadow-[0_-8px_30px_-6px_rgba(0,0,0,0.25)] ring-1 ring-line',
           dy === null && 'transition-transform duration-300 ease-out',
         )}
         style={{ height: sheet, transform: `translateY(${offset}px)` }}
@@ -102,7 +102,7 @@ export function BottomSheet({
         <div
           onScroll={(e) => onScrollList?.(e.currentTarget)}
           className="overflow-y-auto overscroll-contain bg-background [scrollbar-width:none]"
-          style={{ height: Math.max(0, visible - chromeH) }}
+          style={{ height: `calc(${Math.max(0, visible - chromeH)}px - max(1rem, var(--safe-area-bottom)))` }}
         >
           {children}
         </div>

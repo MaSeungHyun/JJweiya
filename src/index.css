@@ -1,16 +1,6 @@
 @import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 @import 'tailwindcss';
 
-/* 설치한 PWA(standalone)와 iOS 홈 화면 앱(html.standalone)에서만 적용한다. 일반 웹 레이아웃은 그대로 둔다. */
-@custom-variant standalone {
-  @media (display-mode: standalone) {
-    @slot;
-  }
-  html.standalone & {
-    @slot;
-  }
-}
-
 /* 테마 토큰: 라이트(흰 배경 + 브랜드 빨강) / 다크(시스템 설정을 따름) */
 :root {
   --background: #ffffff;
@@ -47,9 +37,24 @@
   --color-brand-soft: var(--brand-soft);
 }
 
+/* safe area 값. 버튼과 시트 안쪽 여백만 이 값으로 띄우고, 배경(지도·시트)은 화면 끝까지 채운다. 설치한 앱은 위쪽을 8px 더 띄운다. */
+:root {
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-right: env(safe-area-inset-right, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-area-left: env(safe-area-inset-left, 0px);
+}
+
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  :root {
+    --safe-area-top: calc(env(safe-area-inset-top, 0px) + 8px);
+  }
+}
+
 html,
 body,
 #root {
+  height: 100%;
   min-height: 100dvh;
 }
 

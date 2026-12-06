@@ -175,7 +175,7 @@ export function MapView({ places, selectedId, followId = null, onSelect }: Props
       <div ref={box} className="size-full" />
       {!ready && !error && <Skeleton className="absolute inset-0 rounded-none" />}
       {/* 상태바(시간·배터리)가 지도 위에 투명하게 겹쳐도 글자가 보이도록 위쪽을 살짝 어둡게 한다 */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[calc(env(safe-area-inset-top)+3.5rem)] bg-linear-to-b from-black/40 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--safe-area-top)+3.5rem)] bg-linear-to-b from-black/40 to-transparent" />
       {error && (
         <p className="absolute inset-x-6 top-1/3 rounded-2xl bg-background p-4 text-center text-sm text-muted ring-1 ring-line">
           {error}
