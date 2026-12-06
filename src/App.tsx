@@ -88,8 +88,8 @@ export default function App() {
 
   return (
     <DeviceFrame>
-      {/* 지도 레이어: 웹에서는 위(상태바 뒤)와 아래(홈 인디케이터 뒤)로 늘려 화면을 채운다. 아래는 safe area 값이 0 이거나 웹뷰 높이가 짧게 잡히면 최소 3.5rem 을 더 둔다. PWA 에서는 컨테이너 여백 없이 --app-h 높이로 화면 끝까지 채운다. */}
-      <div className="fixed inset-x-0 -top-[env(safe-area-inset-top)] -bottom-[max(env(safe-area-inset-bottom),3.5rem)] mx-auto max-w-md overflow-hidden bg-background standalone:bottom-auto standalone:h-[calc(var(--app-h,100dvh)+env(safe-area-inset-top))]">
+      {/* 지도 레이어: 웹(사파리 탭)에서는 음수 inset 없이 화면 박스만 채운다. 데스크톱 폰 프레임에서는 inset-y-0 으로 잘리지 않게 한다. PWA 는 이전처럼 상태바 뒤로 늘리고 --app-h 높이로 채운다. */}
+      <div className="fixed inset-0 mx-auto max-w-md overflow-hidden bg-background min-[820px]:inset-y-0 standalone:-top-[env(safe-area-inset-top)] standalone:bottom-auto standalone:h-[calc(var(--app-h,100dvh)+env(safe-area-inset-top))]">
         <MapView
           key={dark ? 'dark' : 'light'}
           places={current?.places ?? []}
@@ -99,11 +99,11 @@ export default function App() {
         />
       </div>
 
-      {/* UI 레이어: 버튼, 시트, 안내문. 컨테이너에는 safe area 패딩을 두지 않고, 버튼만 안쪽에 둔다. 빈 곳은 눌러도 아래 지도로 전달된다. */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 mx-auto h-[var(--app-h,100dvh)] max-w-md min-[820px]:inset-y-0 min-[820px]:h-auto">
+      {/* UI 레이어: 웹에서는 상하를 safe area 안쪽에 두어 사파리 주소창·툴바에 가리지 않게 한다. PWA 는 컨테이너 여백 없이 --app-h 로 화면을 채우고, 버튼만 안쪽에 둔다. 빈 곳은 눌러도 아래 지도로 전달된다. */}
+      <div className="pointer-events-none fixed inset-x-0 top-[env(safe-area-inset-top)] bottom-[env(safe-area-inset-bottom)] mx-auto h-auto max-w-md standalone:top-0 standalone:bottom-auto standalone:h-[var(--app-h,100dvh)] min-[820px]:inset-y-0 min-[820px]:h-auto">
         <TopBar onShare={share} canShare={state.status !== 'local'} onSettings={() => setSettingsOpen(true)} />
         {toast && (
-          <p className="pointer-events-none absolute top-[calc(env(safe-area-inset-top)+4.25rem)] left-1/2 z-30 -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-xs font-semibold whitespace-nowrap text-background shadow-lg min-[820px]:top-24">
+          <p className="pointer-events-none absolute top-[4.25rem] left-1/2 z-30 -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-xs font-semibold whitespace-nowrap text-background shadow-lg standalone:top-[calc(env(safe-area-inset-top)+4.25rem)] min-[820px]:top-24">
             {toast}
           </p>
         )}
@@ -134,7 +134,7 @@ export default function App() {
                 <TabsContent
                   key={d.day}
                   value={String(d.day)}
-                  className="px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+6rem)]"
+                  className="px-5 pt-4 pb-24 standalone:pb-[calc(env(safe-area-inset-bottom)+6rem)]"
                 >
                   <div className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold text-muted">
                     <p className="truncate">{d.title}</p>
@@ -160,7 +160,7 @@ export default function App() {
           )}
         </BottomSheet>
         {canEdit && (
-          <div className="pointer-events-auto absolute right-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-30 flex items-center gap-2 standalone:bottom-[env(safe-area-inset-bottom)]">
+          <div className="pointer-events-auto absolute right-4 bottom-4 z-30 flex items-center gap-2 standalone:bottom-[env(safe-area-inset-bottom)]">
             {editing && (
               <button
                 onClick={() => setAdding(true)}
@@ -303,7 +303,7 @@ function Missing() {
 
 function TopBar({ onShare, canShare, onSettings }: { onShare: () => void; canShare: boolean; onSettings: () => void }) {
   return (
-    <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] min-[820px]:pt-12">
+    <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center px-4 pt-3 standalone:pt-[calc(env(safe-area-inset-top)+0.75rem)] min-[820px]:pt-12">
       <div className="flex items-center gap-2 rounded-full bg-background/90 py-1.5 pr-1.5 pl-4 shadow-md ring-1 ring-line backdrop-blur">
         <span className="size-2.5 rounded-full bg-brand" />
         <h1 className="text-sm font-bold">
@@ -322,7 +322,7 @@ function TopBar({ onShare, canShare, onSettings }: { onShare: () => void; canSha
       <button
         onClick={onSettings}
         aria-label="설정"
-        className="pointer-events-auto absolute top-[calc(env(safe-area-inset-top)+0.75rem)] right-4 flex size-11 items-center justify-center rounded-full bg-background/90 text-foreground shadow-md ring-1 ring-line backdrop-blur active:scale-95 min-[820px]:top-12"
+        className="pointer-events-auto absolute top-3 right-4 flex size-11 items-center justify-center rounded-full bg-background/90 text-foreground shadow-md ring-1 ring-line backdrop-blur active:scale-95 standalone:top-[calc(env(safe-area-inset-top)+0.75rem)] min-[820px]:top-12"
       >
         <Icon name="settings" />
       </button>
