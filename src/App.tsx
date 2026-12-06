@@ -86,7 +86,8 @@ export default function App() {
 
   return (
     <DeviceFrame>
-      <div className="fixed inset-0 mx-auto max-w-md overflow-hidden bg-background">
+      {/* 아이폰 설치 앱은 상태바 투명 모드에서 fixed 의 기준이 상태바 아래에서 시작한다. 위로 그 높이만큼 늘려 위·아래 모두 화면 끝까지 채운다. (버튼은 safe-area 안쪽에 둔다) */}
+      <div className="fixed inset-x-0 -top-[env(safe-area-inset-top)] bottom-0 mx-auto max-w-md overflow-hidden bg-background">
         <MapView
           key={dark ? 'dark' : 'light'}
           places={current?.places ?? []}
