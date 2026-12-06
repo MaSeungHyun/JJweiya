@@ -22,7 +22,6 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsP
         'data-[state=active]:text-brand',
         "after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand after:opacity-0 after:content-['']",
         'data-[state=active]:after:opacity-100',
-        'focus-visible:ring-2 focus-visible:ring-brand/50',
         className,
       )}
       {...props}

@@ -100,7 +100,7 @@ export default function App() {
       </div>
 
       {/* UI 레이어: 버튼, 시트, 안내문. 늘리지 않고 safe area 안쪽에 둔다. 빈 곳은 눌러도 아래 지도로 전달된다. */}
-      <div className="pointer-events-none fixed inset-0 mx-auto max-w-md">
+      <div className="pointer-events-none fixed inset-x-0 top-0 mx-auto h-lvh max-w-md">
         <TopBar onShare={share} canShare={state.status !== 'local'} onSettings={() => setSettingsOpen(true)} />
         {toast && (
           <p className="pointer-events-none absolute top-[calc(env(safe-area-inset-top)+4.25rem)] left-1/2 z-30 -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-xs font-semibold whitespace-nowrap text-background shadow-lg min-[820px]:top-24">
@@ -134,7 +134,7 @@ export default function App() {
                 <TabsContent
                   key={d.day}
                   value={String(d.day)}
-                  className="px-5 pt-4 pb-24"
+                  className="px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+6rem)]"
                 >
                   <div className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold text-muted">
                     <p className="truncate">{d.title}</p>
@@ -160,7 +160,7 @@ export default function App() {
           )}
         </BottomSheet>
         {canEdit && (
-          <div className="pointer-events-auto absolute right-4 bottom-4 z-30 flex items-center gap-2">
+          <div className="pointer-events-auto absolute right-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-30 flex items-center gap-2">
             {editing && (
               <button
                 onClick={() => setAdding(true)}
