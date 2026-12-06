@@ -24,6 +24,8 @@ import { Skeleton } from './components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs'
 import { removePlace, reorder, resolveTrip, shareUrl, useTrip, type LiveDay } from './lib/trip'
 import { isOwner } from './lib/owner'
+import { prefetchImages } from './lib/prefetch'
+import { photos } from './photos'
 import { storageEnabled } from './lib/firebase'
 import { useIsDark } from './stores/useSettingsStore'
 import { useUiStore } from './stores/useUiStore'
@@ -46,6 +48,10 @@ export default function App() {
   const allPlaces = days.flatMap((d) => d.places)
   const detail = allPlaces.find((p) => p.id === detailId) ?? null
   const editPlace = allPlaces.find((p) => p.id === editId) ?? null
+
+  // 상세 화면의 대표 사진(장소마다 첫 사진)을 미리 받아 둔다. 지금 보는 날짜부터.
+  const heroKey = [...(current?.places ?? []), ...allPlaces].map((p) => p.image ?? photos[p.id]?.[0]?.src ?? '').join('|')
+  useEffect(() => prefetchImages([...new Set(heroKey.split('|').filter(Boolean))]), [heroKey])
 
   useEffect(() => {
     if (!toast) return
