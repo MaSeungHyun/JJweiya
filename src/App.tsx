@@ -17,6 +17,7 @@ import { Icon } from './components/Icon'
 import { MapView } from './components/MapView'
 import { PasswordDialog } from './components/PasswordDialog'
 import { SettingsDialog } from './components/SettingsDialog'
+import { DebugViewport } from './components/DebugViewport'
 import { PlaceDetail } from './components/PlaceDetail'
 import { PlaceRow } from './components/PlaceRow'
 import { Splash } from './components/Splash'
@@ -210,6 +211,7 @@ export default function App() {
         )}
       </div>
       </main>
+      <DebugViewport />
 
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {askPassword && (
