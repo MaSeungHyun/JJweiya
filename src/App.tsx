@@ -83,8 +83,8 @@ export default function App() {
 
   return (
     <DeviceFrame>
-      {/* 지도 레이어: 상태바 뒤까지(위로 safe area 만큼) 화면 끝까지 채운다. 아이폰 설치 앱은 상태바 투명 모드에서 fixed 의 기준이 어긋날 수 있어 따로 늘린다. */}
-      <div className="fixed inset-x-0 -top-[env(safe-area-inset-top)] bottom-0 mx-auto max-w-md overflow-hidden bg-background">
+      {/* 지도 레이어: 위(상태바 뒤)와 아래(홈 인디케이터 뒤) 모두 safe area 만큼 늘려 화면 끝까지 채운다. 아이폰 설치 앱은 상태바 투명 모드에서 fixed 의 기준이 어긋날 수 있어 따로 늘린다. */}
+      <div className="fixed inset-x-0 -top-[env(safe-area-inset-top)] -bottom-[env(safe-area-inset-bottom)] mx-auto max-w-md overflow-hidden bg-background">
         <MapView
           key={dark ? 'dark' : 'light'}
           places={current?.places ?? []}
@@ -95,7 +95,7 @@ export default function App() {
       </div>
 
       {/* UI 레이어: 버튼, 시트, 안내문. 늘리지 않고 safe area 안쪽에 둔다. 빈 곳은 눌러도 아래 지도로 전달된다. */}
-      <div className="pointer-events-none fixed inset-0 mx-auto max-w-md overflow-hidden">
+      <div className="pointer-events-none fixed inset-0 mx-auto max-w-md">
         <TopBar onShare={share} canShare={state.status !== 'local'} onSettings={() => setSettingsOpen(true)} />
         {toast && (
           <p className="pointer-events-none absolute top-[calc(env(safe-area-inset-top)+4.25rem)] left-1/2 z-30 -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-xs font-semibold whitespace-nowrap text-background shadow-lg min-[820px]:top-24">
