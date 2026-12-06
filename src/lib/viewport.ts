@@ -10,7 +10,26 @@ export function usePinViewport(shell: RefObject<HTMLElement | null>) {
   useEffect(() => {
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
 
+    // iOS 설치형 앱은 레이아웃 높이(innerHeight)를 화면보다 상태바만큼 짧게 주고도 배경은 맨 위부터 그린다.
+    // 그러면 아래가 그만큼 칠해지지 않고 검게 남는다. 이럴 때는 기기 화면 높이로 직접 맞춘다.
+    const fit = () => {
+      const root = document.documentElement
+      const standalone =
+        (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+        matchMedia('(display-mode: standalone)').matches
+      const portrait = window.innerHeight > window.innerWidth
+      const gap = screen.height - window.innerHeight
+      if (standalone && portrait && gap > 0 && gap < 100) {
+        root.style.setProperty('--app-h', `${screen.height}px`)
+        root.dataset.tall = ''
+      } else {
+        root.style.removeProperty('--app-h')
+        delete root.dataset.tall
+      }
+    }
+
     const pin = () => {
+      fit()
       window.scrollTo(0, 0)
       document.documentElement.scrollTop = 0
       document.body.scrollTop = 0

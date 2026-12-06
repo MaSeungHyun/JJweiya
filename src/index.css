@@ -70,6 +70,20 @@ body,
   overflow: clip;
 }
 
+/* iOS 설치형 앱이 레이아웃 높이를 짧게 줄 때(viewport.ts 가 html[data-tall] 과 --app-h 를 정한다) 기기 화면 높이로 늘린다.
+   화면 전체를 덮는 fixed 레이어와, 아래에 붙는 다이얼로그도 같은 만큼 내린다. */
+html[data-tall],
+html[data-tall] body,
+html[data-tall] #root,
+html[data-tall] .app-shell,
+html[data-tall] .fixed.inset-0 {
+  height: var(--app-h);
+}
+
+html[data-tall] .fixed.bottom-0 {
+  bottom: calc(100% - var(--app-h));
+}
+
 @media (display-mode: standalone), (display-mode: fullscreen) {
   :root {
     --safe-area-top: calc(env(safe-area-inset-top, 0px) + 8px);
