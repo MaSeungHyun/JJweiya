@@ -1,7 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 링크(일정 ID)를 아는 사람만 읽고 고칠 수 있다. trips 전체 목록은 막는다.
+    // 일정 ID 를 아는 사람(앱을 쓰는 모두)이 읽고 고칠 수 있다. trips 전체 목록은 막는다.
     match /trips/{tripId} {
       allow get: if true;
       allow create, update: if request.resource.data.keys().hasOnly(['days', 'createdAt'])

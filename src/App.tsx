@@ -25,7 +25,7 @@ import { cn } from './lib/utils'
 const trip = resolveTrip()
 
 export default function App() {
-  const state = useTrip(trip.tripId, trip.isNew)
+  const state = useTrip(trip.tripId)
   const [splash, setSplash] = useState(true)
   const [day, setDay] = useState<number | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -49,7 +49,7 @@ export default function App() {
   }, [toast])
 
   async function share() {
-    const url = shareUrl(trip.tripId)
+    const url = shareUrl()
     try {
       if (navigator.share) await navigator.share({ title: '도쿄 여행 일정', url })
       else {
@@ -91,25 +91,13 @@ export default function App() {
                     </TabsTrigger>
                   ))}
                 </TabsList>
-                {canEdit && (
-                  <button
-                    onClick={() => setEditing((v) => !v)}
-                    className={cn(
-                      'mr-3 flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition',
-                      editing ? 'bg-brand text-white' : 'bg-card text-muted ring-1 ring-line',
-                    )}
-                  >
-                    <Icon name={editing ? 'check' : 'pencil'} className="size-3.5" />
-                    {editing ? '완료' : '편집'}
-                  </button>
-                )}
               </div>
 
               {days.map((d) => (
                 <TabsContent
                   key={d.day}
                   value={String(d.day)}
-                  className="px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+2rem)]"
+                  className="px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+6rem)]"
                 >
                   <div className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold text-muted">
                     <p className="truncate">{d.title}</p>
@@ -143,6 +131,18 @@ export default function App() {
             </Tabs>
           )}
         </BottomSheet>
+        {canEdit && (
+          <button
+            onClick={() => setEditing((v) => !v)}
+            className={cn(
+              'absolute right-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-30 flex items-center gap-1.5 rounded-full px-4 py-3 text-sm font-semibold shadow-lg transition active:scale-95',
+              editing ? 'bg-brand text-white' : 'bg-card text-foreground ring-1 ring-line',
+            )}
+          >
+            <Icon name={editing ? 'check' : 'pencil'} className="size-4" />
+            {editing ? '완료' : '편집'}
+          </button>
+        )}
       </div>
 
       {detail && <PlaceDetail place={detail} onBack={() => setDetailId(null)} />}
@@ -219,15 +219,14 @@ function Missing() {
   return (
     <div className="space-y-3 p-8 text-center">
       <p className="font-semibold">일정을 찾을 수 없어요.</p>
-      <p className="text-sm text-muted">링크가 잘못됐을 수 있어요. 받은 링크를 다시 확인해 주세요.</p>
+      <p className="text-sm text-muted">네트워크 연결을 확인하고 다시 시도해 주세요.</p>
       <button
         onClick={() => {
-          localStorage.removeItem('jj.trip')
-          location.replace(location.pathname)
+          location.reload()
         }}
         className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white"
       >
-        새 일정 만들기
+        다시 시도
       </button>
     </div>
   )

@@ -3,6 +3,7 @@ import {
   deleteDoc,
   deleteField,
   doc,
+  getDocFromServer,
   onSnapshot,
   setDoc,
   updateDoc,
@@ -34,34 +35,17 @@ function clean<T extends object>(o: T): T {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T
 }
 
-// ── 링크(?trip=ID) 로 일정을 공유한다 ───────────────────────────────────
-const KEY = 'jj.trip'
+// ── 모든 기기가 하나의 일정을 함께 본다 ────────────────────────────────
+// VITE_TRIP_ID 로 바꿀 수 있다. 같은 값을 쓰는 기기끼리 실시간으로 동기화된다.
+const TRIP_ID = (import.meta.env.VITE_TRIP_ID as string | undefined) || 'jj-tokyo'
 
-function randomId() {
-  const chars = 'abcdefghijkmnpqrstuvwxyz23456789'
-  const bytes = crypto.getRandomValues(new Uint8Array(20))
-  return Array.from(bytes, (b) => chars[b % chars.length]).join('')
+export function resolveTrip(): { tripId: string } {
+  return { tripId: firebaseEnabled ? TRIP_ID : 'local' }
 }
 
-/** 주소의 ?trip= → 저장된 값 → 새로 만들기 순서로 일정 ID 를 정한다. isNew 면 처음 만드는 일정이다. */
-export function resolveTrip(): { tripId: string; isNew: boolean } {
-  if (!firebaseEnabled) return { tripId: 'local', isNew: false } // 보기 전용: 주소와 저장소를 건드리지 않는다
-  const url = new URL(location.href)
-  const fromUrl = url.searchParams.get('trip')
-  const id = fromUrl || localStorage.getItem(KEY)
-  const tripId = id || randomId()
-  localStorage.setItem(KEY, tripId)
-  if (!fromUrl) {
-    url.searchParams.set('trip', tripId)
-    history.replaceState(null, '', url)
-  }
-  return { tripId, isNew: !id }
-}
-
-export function shareUrl(tripId: string) {
+export function shareUrl() {
   const url = new URL(location.href)
   url.search = ''
-  url.searchParams.set('trip', tripId)
   return url.toString()
 }
 
@@ -79,7 +63,7 @@ function group(meta: DayMeta[], places: LivePlace[]): LiveDay[] {
     .map((m) => ({ ...m, places: places.filter((p) => p.day === m.day).sort((a, b) => a.order - b.order) }))
 }
 
-export function useTrip(tripId: string, isNew: boolean): TripState {
+export function useTrip(tripId: string): TripState {
   const [meta, setMeta] = useState<DayMeta[] | null | undefined>(undefined) // undefined: 불러오는 중, null: 없음
   const [places, setPlaces] = useState<LivePlace[] | null>(null)
 
@@ -88,7 +72,9 @@ export function useTrip(tripId: string, isNew: boolean): TripState {
     let unsubs: Array<() => void> = []
     let cancelled = false
     ;(async () => {
-      if (isNew) await seedTrip(db, tripId)
+      // 일정이 아직 없을 때만 기본 일정으로 채운다. 이미 있으면 건드리지 않는다.
+      const existing = await getDocFromServer(doc(db, 'trips', tripId)).catch(() => null)
+      if (existing && !existing.exists()) await seedTrip(db, tripId)
       if (cancelled) return
       unsubs = [
         onSnapshot(doc(db, 'trips', tripId), (snap) => {
@@ -105,7 +91,7 @@ export function useTrip(tripId: string, isNew: boolean): TripState {
       cancelled = true
       unsubs.forEach((u) => u())
     }
-  }, [tripId, isNew])
+  }, [tripId])
 
   return useMemo<TripState>(() => {
     if (!db) return { status: 'local', days: group(seedMeta(), seedPlaces()) }
