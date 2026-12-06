@@ -6,9 +6,8 @@ import { photos } from '../photos'
 import { Icon } from './Icon'
 import { PasswordDialog } from './PasswordDialog'
 import { PhotoGallery } from './PhotoGallery'
-import { RouteGuide } from './RouteGuide'
 
-// 화면을 꽉 채우는 상세. 위 1/3 은 사진이고 아래로 갈수록 배경색으로 녹아든다.
+// 화면을 꽉 채우는 상세. 위쪽은 1:1 사진이고 아래로 갈수록 배경색으로 녹아든다.
 export function PlaceDetail({
   place,
   tripId,
@@ -48,7 +47,7 @@ export function PlaceDetail({
       className="fixed inset-0 z-40 flex flex-col bg-background"
       style={{ animation: 'slide-up 280ms ease-out both' }}
     >
-      <div className="relative h-1/3 shrink-0 overflow-hidden bg-brand-soft">
+      <div className="relative aspect-square max-h-[55%] w-full shrink-0 overflow-hidden bg-brand-soft">
         {hero ? (
           <img src={hero} alt={place.name} className="size-full object-cover object-[50%_35%]" />
         ) : (
@@ -119,8 +118,6 @@ export function PlaceDetail({
           </div>
         )}
 
-        <RouteGuide place={place} />
-
         {place.note && <p className="leading-relaxed text-foreground/90">{place.note}</p>}
 
         {place.photoSpots && place.photoSpots.length > 0 && (
@@ -137,6 +134,34 @@ export function PlaceDetail({
                     <p className="font-semibold">{p.title}</p>
                     <p className="mt-0.5 text-sm text-muted">{p.tip}</p>
                   </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {place.stations && place.stations.length > 0 && (
+          <section>
+            <h2 className="mb-3 flex items-center gap-2 text-lg font-bold">
+              <span className="h-5 w-1 rounded-full bg-brand" />
+              내리는 역
+            </h2>
+            <ul className="space-y-2">
+              {place.stations.map((st, i) => (
+                <li
+                  key={st.name}
+                  className={
+                    i === 0
+                      ? 'flex items-center gap-3 rounded-2xl bg-brand-soft p-4 ring-1 ring-brand/30'
+                      : 'flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-line'
+                  }
+                >
+                  <Icon name="train-front" className="text-brand" />
+                  <p className="min-w-0 flex-1 font-semibold">
+                    {st.name}
+                    {i === 0 && <span className="ml-2 text-xs font-semibold text-brand">가장 가까움</span>}
+                  </p>
+                  <p className="shrink-0 text-sm text-muted">도보 {st.minutes}분</p>
                 </li>
               ))}
             </ul>
