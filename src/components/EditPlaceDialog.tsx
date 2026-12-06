@@ -103,7 +103,7 @@ export function EditPlaceDialog({ tripId, place, days, onClose }: Props) {
           </div>
         </div>
 
-        <div className="flex gap-2 border-t border-line px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+        <div className="flex gap-2 border-t border-line px-5 pt-3 pb-[1rem]">
           <button
             onClick={() => {
               if (!confirmDelete) return setConfirmDelete(true)

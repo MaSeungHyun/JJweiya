@@ -89,7 +89,7 @@ export function PlaceDetail({
         </button>
       </div>
 
-      <div className="relative -mt-8 flex-1 space-y-6 overflow-y-auto px-5 pt-0 pb-[calc(env(safe-area-inset-bottom)+2rem)] [scrollbar-width:none]">
+      <div className="relative -mt-8 flex-1 space-y-6 overflow-y-auto px-5 pt-0 pb-[2rem] [scrollbar-width:none]">
         <header>
           {(place.area || place.time) && (
             <p className="text-sm font-semibold text-brand">

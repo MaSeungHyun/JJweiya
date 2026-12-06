@@ -105,7 +105,7 @@ function Lightbox({ photos, start, onClose }: { photos: Photo[]; start: number; 
           </div>
         ))}
       </div>
-      <div className="pb-[calc(env(safe-area-inset-bottom)+1.5rem)]" />
+      <div className="pb-[1.5rem]" />
     </div>
   )
 }
