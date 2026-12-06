@@ -6,7 +6,7 @@ const PEEK = 0.4 // 접었을 때 보이는 높이
 const HANDLE = 30 // 손잡이 영역 높이(px)
 
 // 지도 위에 올라오는 바텀시트. 손잡이를 위아래로 끌거나 눌러서 접고 편다.
-export function BottomSheet({ children }: { children: ReactNode }) {
+export function BottomSheet({ children, onScrollList }: { children: ReactNode; onScrollList?: (el: HTMLElement) => void }) {
   const wrap = useRef<HTMLDivElement>(null)
   const [h, setH] = useState(0)
   const [full, setFull] = useState(false)
@@ -76,6 +76,7 @@ export function BottomSheet({ children }: { children: ReactNode }) {
         </div>
         {/* 접힌 상태에서도 보이는 높이만큼만 잡아 두어, 펼치지 않고도 목록을 스크롤할 수 있다. */}
         <div
+          onScroll={(e) => onScrollList?.(e.currentTarget)}
           className="overflow-y-auto overscroll-contain [scrollbar-width:none]"
           style={{ height: Math.max(0, (full ? sheet : h * PEEK) - HANDLE) }}
         >

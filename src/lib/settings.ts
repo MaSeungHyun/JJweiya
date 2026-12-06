@@ -4,8 +4,8 @@ import { useSyncExternalStore } from 'react'
 type Settings = {
   /** null 이면 기기(시스템) 설정을 따른다. */
   theme: 'light' | 'dark' | null
-  /** 장소를 고르거나 일차를 바꿀 때 지도 카메라가 자동으로 움직일지 */
-  moveCamera: boolean
+  /** 지도 이동을 부드러운 애니메이션으로 할지(끄면 바로 이동) */
+  animate: boolean
 }
 
 const KEY = 'jj.settings'
@@ -14,9 +14,9 @@ const systemDark = () => matchMedia('(prefers-color-scheme: dark)').matches
 function load(): Settings {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    return { theme: s?.theme === 'light' || s?.theme === 'dark' ? s.theme : null, moveCamera: s?.moveCamera !== false }
+    return { theme: s?.theme === 'light' || s?.theme === 'dark' ? s.theme : null, animate: s?.animate !== false }
   } catch {
-    return { theme: null, moveCamera: true }
+    return { theme: null, animate: true }
   }
 }
 

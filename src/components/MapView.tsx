@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Place } from '../data'
-import { cameraForBounds, cameraForPoint, flyTo, stopFly, type Pad, type Size } from '../lib/camera'
+import { cameraForBounds, type Camera, cameraForPoint, flyTo, stopFly, type Pad, type Size } from '../lib/camera'
 import { loadMaps } from '../lib/maps'
 import { isDark, useSettings } from '../lib/settings'
 
 type Props = {
   places: Place[]
   selectedId: string | null
+  /** 목록을 스크롤하다 맨 위에 걸린 장소. 지도만 따라가고 선택은 하지 않는다. */
+  followId?: string | null
   onSelect: (id: string) => void
 }
 
@@ -35,7 +37,7 @@ function viewport(el: HTMLElement): { size: Size; pad: Pad } {
 }
 
 // 지도 + 번호 핀 + 점선 동선. 핀을 누르면 onSelect, selectedId 는 크게 강조한다.
-export function MapView({ places, selectedId, onSelect }: Props) {
+export function MapView({ places, selectedId, followId = null, onSelect }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<google.maps.Map | null>(null)
   const markers = useRef<{ id: string; marker: google.maps.marker.AdvancedMarkerElement; el: HTMLElement }[]>([])
@@ -44,12 +46,19 @@ export function MapView({ places, selectedId, onSelect }: Props) {
   const lastKey = useRef('')
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const { moveCamera } = useSettings()
-  const moveRef = useRef(moveCamera)
+  const { animate } = useSettings()
+  const animateRef = useRef(animate)
   useEffect(() => {
-    moveRef.current = moveCamera
-    if (!moveCamera) stopFly()
-  }, [moveCamera])
+    animateRef.current = animate
+  }, [animate])
+  // 애니메이션을 끄면 날아가지 않고 바로 옮긴다.
+  const go = (m: google.maps.Map, to: Camera, size: Size) => {
+    if (animateRef.current) flyTo(m, to, size)
+    else {
+      stopFly()
+      m.moveCamera(to)
+    }
+  }
   const onSelectRef = useRef(onSelect)
   useEffect(() => {
     onSelectRef.current = onSelect
@@ -130,7 +139,7 @@ export function MapView({ places, selectedId, onSelect }: Props) {
       const to = places.length === 1 ? cameraForPoint(places[0], 15, size, pad) : cameraForBounds(places, size, pad)
       // 처음 한 번은 바로 맞추고, 일차를 바꿀 때부터 날아간다.
       if (first.current) m.moveCamera(to)
-      else if (moveRef.current) flyTo(m, to, size)
+      else go(m, to, size)
       first.current = false
     }
   }, [ready, places])
@@ -144,11 +153,21 @@ export function MapView({ places, selectedId, onSelect }: Props) {
     })
     const m = map.current
     const p = places.find((x) => x.id === selectedId)
-    if (m && p && box.current && moveRef.current) {
+    if (m && p && box.current) {
       const { size, pad } = viewport(box.current)
-      flyTo(m, cameraForPoint(p, Math.min(16, Math.max(14, m.getZoom() ?? 14)), size, pad), size)
+      go(m, cameraForPoint(p, Math.min(16, Math.max(14, m.getZoom() ?? 14)), size, pad), size)
     }
   }, [selectedId, places, ready])
+
+  // 목록을 스크롤하면 맨 위에 보이는 장소로 지도를 따라 옮긴다
+  useEffect(() => {
+    const m = map.current
+    const p = places.find((x) => x.id === followId)
+    if (m && p && box.current) {
+      const { size, pad } = viewport(box.current)
+      go(m, cameraForPoint(p, Math.min(16, Math.max(14, m.getZoom() ?? 14)), size, pad), size)
+    }
+  }, [followId, ready])
 
   return (
     <div className="absolute inset-0 bg-card">

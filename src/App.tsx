@@ -8,7 +8,7 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import DeviceFrame from './DeviceFrame'
 import { AddPlaceDialog } from './components/AddPlaceDialog'
 import { BottomSheet } from './components/BottomSheet'
@@ -37,6 +37,8 @@ export default function App() {
   const [editId, setEditId] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [followId, setFollowId] = useState<string | null>(null)
+  const scrollTimer = useRef<number>(0)
   const [askPassword, setAskPassword] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const { dark } = useSettings()
@@ -55,6 +57,20 @@ export default function App() {
     return () => clearTimeout(t)
   }, [toast])
 
+  // 스크롤이 멈추면 목록 맨 위에 걸린 장소로 지도를 따라 옮긴다. (위쪽 탭 줄 높이만큼은 건너뛴다)
+  function followScroll(list: HTMLElement) {
+    clearTimeout(scrollTimer.current)
+    scrollTimer.current = window.setTimeout(() => {
+      const top = list.getBoundingClientRect().top + 56
+      for (const li of list.querySelectorAll<HTMLElement>('[data-place-id]')) {
+        if (li.getBoundingClientRect().bottom > top) {
+          setFollowId(li.dataset.placeId ?? null)
+          return
+        }
+      }
+    }, 150)
+  }
+
   async function share() {
     const url = shareUrl()
     try {
@@ -71,7 +87,13 @@ export default function App() {
   return (
     <DeviceFrame>
       <div className="relative mx-auto h-dvh max-w-md overflow-hidden bg-background min-[820px]:h-full">
-        <MapView key={dark ? 'dark' : 'light'} places={current?.places ?? []} selectedId={selectedId} onSelect={setSelectedId} />
+        <MapView
+          key={dark ? 'dark' : 'light'}
+          places={current?.places ?? []}
+          selectedId={selectedId}
+          followId={followId}
+          onSelect={setSelectedId}
+        />
         <TopBar onShare={share} canShare={state.status !== 'local'} onSettings={() => setSettingsOpen(true)} />
         {toast && (
           <p className="pointer-events-none absolute top-[calc(env(safe-area-inset-top)+4.25rem)] left-1/2 z-30 -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-xs font-semibold whitespace-nowrap text-background shadow-lg min-[820px]:top-24">
@@ -79,7 +101,7 @@ export default function App() {
           </p>
         )}
 
-        <BottomSheet>
+        <BottomSheet onScrollList={followScroll}>
           {state.status === 'loading' && <p className="p-8 text-center text-sm text-muted">일정을 불러오는 중…</p>}
           {state.status === 'missing' && <Missing />}
           {current && (
@@ -87,6 +109,7 @@ export default function App() {
               value={String(current.day)}
               onValueChange={(v) => {
                 setDay(Number(v))
+                setFollowId(null)
                 setSelectedId(null)
               }}
             >

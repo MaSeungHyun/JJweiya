@@ -32,6 +32,7 @@ export function PlaceRow({ place, index, last, selected, prev, editing, onSelect
   return (
     <li
       ref={setNodeRef}
+      data-place-id={place.id}
       style={{
         transform: CSS.Translate.toString(transform && { ...transform, x: 0 }),
         transition,
