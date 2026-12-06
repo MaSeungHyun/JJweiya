@@ -8,6 +8,24 @@ const p = (id: string, count: number): Photo[] =>
 /** 목록용 작은 썸네일 (scripts/optimize_photos.py 가 장소마다 첫 사진으로 만든다) */
 export const thumbOf = (id: string) => (photos[id]?.length ? `/photos-webp/${id}/thumb.webp` : undefined)
 
+/**
+ * 목록 줄에 쓸 썸네일. 지우지 않은 기본 사진이 있으면 그 첫 장, 없으면 앱에서 올린 첫 사진, 그다음 장소의 image 다.
+ * (기본 사진이 없는 장소나, 사진을 앱에서만 올린 장소도 썸네일이 나오게 한다.)
+ */
+export function listThumbOf(place: {
+  id: string
+  image?: string
+  hiddenPhotos?: string[]
+  userPhotos?: { src: string }[]
+}) {
+  const all = photos[place.id] ?? []
+  const first = all.find((ph) => !place.hiddenPhotos?.includes(ph.src))
+  if (first) return first === all[0] ? thumbOf(place.id) : webpOf(first.src)
+  const mine = place.userPhotos?.[0]?.src
+  if (mine) return mine
+  return place.image ? heroOf(place.id, place.image) : undefined
+}
+
 /** 상세 대표 사진 주소. 목록 썸네일(thumb.webp)과 달리 첫 장의 WebP(또는 장소의 image)다. */
 export function heroOf(id: string, image?: string) {
   if (image) return webpOf(image)

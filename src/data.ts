@@ -25,6 +25,8 @@ export type Place = {
   /** 도착 예정 시간 (예: "09:30") */
   time?: string
   note?: string
+  /** 상세의 "내리는 역" 아래 메모. 앱에서 직접 적는다. */
+  memo?: string
   /** 이동 방법(직접 입력). 카드 사이와 상세의 "가는 길"에 보인다. 예: { label: 'JR 야마노테선', platform: '4번 승강장', minutes: 15 } */
   transit?: { label: string; platform?: string; minutes?: number }
   /** 상단 3분의 1에 깔리는 사진. 없으면 그라데이션 자리표시자를 보여준다. */

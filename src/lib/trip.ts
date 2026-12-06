@@ -122,8 +122,9 @@ export function addPlace(tripId: string, day: number, place: Omit<PlaceDoc, 'day
   fire(setDoc(ref, clean({ ...place, day, order })))
 }
 
-export type PlacePatch = Partial<Omit<PlaceDoc, 'transit' | 'note'>> & {
+export type PlacePatch = Partial<Omit<PlaceDoc, 'transit' | 'note' | 'memo'>> & {
   note?: string | null
+  memo?: string | null
   transit?: PlaceDoc['transit'] | null
 }
 

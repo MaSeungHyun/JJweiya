@@ -26,7 +26,7 @@ import { removePlace, reorder, resolveTrip, shareUrl, useTrip, type LiveDay } fr
 import { isOwner } from './lib/owner'
 import { prefetchImages } from './lib/prefetch'
 import { usePinViewport } from './lib/viewport'
-import { heroOf, thumbOf } from './photos'
+import { heroOf, listThumbOf } from './photos'
 import { storageEnabled } from './lib/firebase'
 import { useIsDark } from './stores/useSettingsStore'
 import { useUiStore } from './stores/useUiStore'
@@ -53,11 +53,13 @@ export default function App() {
   const editPlace = allPlaces.find((p) => p.id === editId) ?? null
 
   // 목록 썸네일과 상세 대표 사진(장소마다 첫 사진)을 미리 받아 둔다. 지금 보는 날짜부터, 썸네일을 먼저.
-  const prefetchKey = [...(current?.places ?? []), ...allPlaces].map((p) => `${p.id}:${p.image ?? ''}`).join('|')
+  const prefetchKey = [...(current?.places ?? []), ...allPlaces]
+    .map((p) => `${p.id}:${p.image ?? ''}:${p.userPhotos?.[0]?.src ?? ''}:${p.hiddenPhotos?.length ?? 0}`)
+    .join('|')
   useEffect(() => {
     const ordered = [...(current?.places ?? []), ...allPlaces]
     const isUrl = (u: string | undefined): u is string => Boolean(u)
-    const thumbs = ordered.map((p) => thumbOf(p.id) ?? (p.image ? heroOf(p.id, p.image) : undefined)).filter(isUrl)
+    const thumbs = ordered.map((p) => listThumbOf(p)).filter(isUrl)
     const heroes = ordered.map((p) => heroOf(p.id, p.image)).filter(isUrl)
     return prefetchImages([...new Set([...thumbs, ...heroes])])
   }, [prefetchKey])
@@ -219,7 +221,7 @@ export default function App() {
           }}
         />
       )}
-      {detail && <PlaceDetail place={detail} tripId={trip.tripId} canUpload={canEdit && storageEnabled} onBack={() => setDetailId(null)} />}
+      {detail && <PlaceDetail place={detail} tripId={trip.tripId} canUpload={canEdit && storageEnabled} canEdit={canEdit} onBack={() => setDetailId(null)} />}
       {editPlace && <EditPlaceDialog tripId={trip.tripId} place={editPlace} days={days} onClose={() => setEditId(null)} />}
       {adding && current && (
         <AddPlaceDialog tripId={trip.tripId} day={current.day} existing={current.places} onClose={() => setAdding(false)} />

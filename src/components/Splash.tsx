@@ -24,13 +24,14 @@ export function Splash({ onDone }: { onDone: () => void }) {
         <span className="text-5xl font-extrabold tracking-tight text-white">JJ</span>
       </div>
       <div
-        className="text-center"
+        // 글자 블록 높이를 미리 고정한다. 폰트(東京·한글)가 늦게 로드돼 줄 높이가 바뀌어도 로고가 밀리지 않게 한다.
+        className="h-18 text-center"
         style={{ animation: 'rise-in 600ms ease-out 500ms both' }}
       >
-        <p className="text-4xl font-bold tracking-[0.3em] pl-[0.3em]">
+        <p className="h-10 text-4xl leading-10 font-bold tracking-[0.3em] pl-[0.3em]">
           東<span className="text-brand">京</span>
         </p>
-        <p className="mt-3 text-sm font-medium text-muted">
+        <p className="mt-3 h-5 text-sm leading-5 font-medium text-muted">
           도쿄 <span className="text-brand">여행</span> 가이드
         </p>
       </div>

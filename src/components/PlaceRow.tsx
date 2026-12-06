@@ -2,7 +2,7 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useEffect, useRef, useState } from 'react'
 import { directionsUrl, type Place } from '../data'
-import { heroOf, thumbOf } from '../photos'
+import { listThumbOf } from '../photos'
 import { distanceKm, formatKm } from '../lib/geo'
 import { cn } from '../lib/utils'
 import { Icon } from './Icon'
@@ -41,7 +41,7 @@ export function PlaceRow({ place, index, last, selected, prev, editing, onSelect
   const offset = dx ?? (open ? OPEN : 0)
 
   const near = place.stations?.[0]
-  const thumb = thumbOf(place.id) ?? (place.image ? heroOf(place.id, place.image) : undefined)
+  const thumb = listThumbOf(place)
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: place.id,
     disabled: !editing,

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { mapUrl, type Place } from '../data'
 import { isOwner } from '../lib/owner'
-import { hidePhoto, removeUserPhoto, uploadPlacePhoto } from '../lib/trip'
+import { hidePhoto, removeUserPhoto, updatePlace, uploadPlacePhoto } from '../lib/trip'
 import { heroOf, photos, thumbOf, webpOf } from '../photos'
 import { prefetchImages } from '../lib/prefetch'
 import { Icon } from './Icon'
@@ -15,11 +15,13 @@ export function PlaceDetail({
   place,
   tripId,
   canUpload,
+  canEdit,
   onBack,
 }: {
   place: Place
   tripId: string
   canUpload: boolean
+  canEdit: boolean
   onBack: () => void
 }) {
   const hidden = new Set(place.hiddenPhotos ?? [])
@@ -34,8 +36,16 @@ export function PlaceDetail({
   const [done, setDone] = useState(0)
   const [total, setTotal] = useState(0)
   const [error, setError] = useState<string | null>(null)
-  const [askPassword, setAskPassword] = useState(false)
+  const [askPassword, setAskPassword] = useState<'photos' | 'memo' | null>(null)
   const [editingPhotos, setEditingPhotos] = useState(false)
+  const [editingMemo, setEditingMemo] = useState(false)
+  const [memo, setMemo] = useState(place.memo ?? '')
+
+  function saveMemo() {
+    updatePlace(tripId, place.id, { memo: memo.trim() || null })
+    setMemo(memo.trim())
+    setEditingMemo(false)
+  }
 
   function remove(i: number) {
     if (!confirm('이 사진을 지울까요?')) return
@@ -138,7 +148,7 @@ export function PlaceDetail({
               action={
                 canUpload && (
                   <button
-                    onClick={() => (editingPhotos || isOwner() ? setEditingPhotos((v) => !v) : setAskPassword(true))}
+                    onClick={() => (editingPhotos || isOwner() ? setEditingPhotos((v) => !v) : setAskPassword('photos'))}
                     className="rounded-full bg-card px-3 py-1.5 text-xs font-semibold text-muted ring-1 ring-line active:scale-95"
                   >
                     {editingPhotos ? '완료' : '편집'}
@@ -226,13 +236,51 @@ export function PlaceDetail({
             </ul>
           </section>
         )}
+
+        {(canEdit || place.memo) && (
+          <section>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-lg font-bold">
+                <span className="h-5 w-1 rounded-full bg-brand" />
+                메모
+              </h2>
+              {canEdit && (
+                <button
+                  onClick={() => {
+                    if (editingMemo) saveMemo()
+                    else if (isOwner()) {
+                      setMemo(place.memo ?? '')
+                      setEditingMemo(true)
+                    } else setAskPassword('memo')
+                  }}
+                  className="rounded-full bg-card px-3 py-1.5 text-xs font-semibold text-muted ring-1 ring-line active:scale-95"
+                >
+                  {editingMemo ? '완료' : '편집'}
+                </button>
+              )}
+            </div>
+            {editingMemo ? (
+              <textarea
+                value={memo}
+                onChange={(e) => setMemo(e.target.value)}
+                placeholder="출구 번호, 환승 팁, 예약 정보 등을 적어 두세요"
+                className="min-h-28 w-full resize-none rounded-2xl bg-card p-4 text-sm leading-relaxed ring-1 ring-line outline-none focus:ring-2 focus:ring-brand"
+              />
+            ) : (
+              <p className="min-h-16 rounded-2xl bg-card p-4 text-sm leading-relaxed whitespace-pre-wrap ring-1 ring-line">
+                {place.memo || <span className="text-muted">아직 메모가 없어요.</span>}
+              </p>
+            )}
+          </section>
+        )}
       </div>
       {askPassword && (
         <PasswordDialog
-          onClose={() => setAskPassword(false)}
+          onClose={() => setAskPassword(null)}
           onSuccess={() => {
-            setAskPassword(false)
-            setEditingPhotos(true)
+            if (askPassword === 'memo') setEditingMemo(true)
+            else setEditingPhotos(true)
+            setAskPassword(null)
           }}
         />
       )}
