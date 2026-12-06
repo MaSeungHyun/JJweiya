@@ -67,7 +67,7 @@ export function PlaceDetail({
   }
   return (
     <div
-      className="fixed inset-x-0 top-[env(safe-area-inset-top)] bottom-[env(safe-area-inset-bottom)] z-40 flex flex-col bg-background standalone:top-0 standalone:bottom-auto standalone:h-[var(--app-h,100dvh)]"
+      className="fixed inset-x-0 top-0 z-40 flex h-dvh flex-col bg-background standalone:h-[var(--app-h,100dvh)] min-[820px]:inset-y-0 min-[820px]:h-auto"
       style={{ animation: 'slide-up 280ms ease-out both' }}
     >
       <div className="relative aspect-square max-h-[55%] w-full shrink-0 overflow-hidden bg-brand-soft">
@@ -88,13 +88,13 @@ export function PlaceDetail({
         <button
           onClick={onBack}
           aria-label="뒤로"
-          className="absolute top-3 left-3 flex size-10 items-center justify-center rounded-full bg-background/80 shadow backdrop-blur active:scale-95 standalone:top-[calc(env(safe-area-inset-top)+0.75rem)] min-[820px]:top-12"
+          className="absolute top-[calc(env(safe-area-inset-top)+0.75rem)] left-3 flex size-10 items-center justify-center rounded-full bg-background/80 shadow backdrop-blur active:scale-95 min-[820px]:top-12"
         >
           <Icon name="chevron-left" />
         </button>
       </div>
 
-      <div className="relative -mt-8 flex-1 space-y-6 overflow-y-auto px-5 pt-0 pb-[2rem] [scrollbar-width:none] standalone:pb-[calc(env(safe-area-inset-bottom)+2rem)]">
+      <div className="relative -mt-8 flex-1 space-y-6 overflow-y-auto px-5 pt-0 pb-[calc(env(safe-area-inset-bottom)+2rem)] [scrollbar-width:none]">
         <header>
           {(place.area || place.time) && (
             <p className="text-sm font-semibold text-brand">

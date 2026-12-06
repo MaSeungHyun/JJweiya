@@ -81,8 +81,8 @@ function Lightbox({ photos, start, onClose }: { photos: Photo[]; start: number; 
   }, [onClose])
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="사진 크게 보기" className="fixed inset-x-0 top-[env(safe-area-inset-top)] bottom-[env(safe-area-inset-bottom)] z-[70] flex flex-col bg-black standalone:top-0 standalone:bottom-auto standalone:h-[var(--app-h,100dvh)]">
-      <div className="flex items-center justify-between px-4 pt-3 pb-2 text-white standalone:pt-[calc(env(safe-area-inset-top)+0.75rem)] min-[820px]:pt-12">
+    <div role="dialog" aria-modal="true" aria-label="사진 크게 보기" className="fixed inset-x-0 top-0 z-[70] flex h-dvh flex-col bg-black standalone:h-[var(--app-h,100dvh)] min-[820px]:inset-y-0 min-[820px]:h-auto">
+      <div className="flex items-center justify-between px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-2 text-white min-[820px]:pt-12">
         <span className="text-sm font-semibold">
           {index + 1} / {photos.length}
         </span>
@@ -105,7 +105,7 @@ function Lightbox({ photos, start, onClose }: { photos: Photo[]; start: number; 
           </div>
         ))}
       </div>
-      <div className="pb-[1.5rem] standalone:pb-[max(1.5rem,env(safe-area-inset-bottom))]" />
+      <div className="pb-[max(1.5rem,env(safe-area-inset-bottom))]" />
     </div>
   )
 }

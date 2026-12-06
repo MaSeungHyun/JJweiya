@@ -59,11 +59,11 @@ export default function App() {
     return () => clearTimeout(t)
   }, [toast, setToast])
 
-  // 스크롤이 멈추면 목록 맨 위에 걸린 장소로 지도를 따라 옮긴다. (위쪽 탭 줄 높이만큼은 건너뛴다)
+  // 스크롤이 멈추면 목록 맨 위에 걸린 장소로 지도를 따라 옮긴다.
   function followScroll(list: HTMLElement) {
     clearTimeout(scrollTimer.current)
     scrollTimer.current = window.setTimeout(() => {
-      const top = list.getBoundingClientRect().top + 56
+      const top = list.getBoundingClientRect().top
       for (const li of list.querySelectorAll<HTMLElement>('[data-place-id]')) {
         if (li.getBoundingClientRect().bottom > top) {
           setFollowId(li.dataset.placeId ?? null)
@@ -88,8 +88,8 @@ export default function App() {
 
   return (
     <DeviceFrame>
-      {/* 지도 레이어: 웹(사파리 탭)에서는 음수 inset 없이 화면 박스만 채운다. 데스크톱 폰 프레임에서는 inset-y-0 으로 잘리지 않게 한다. PWA 는 이전처럼 상태바 뒤로 늘리고 --app-h 높이로 채운다. */}
-      <div className="fixed inset-0 mx-auto max-w-md overflow-hidden bg-background min-[820px]:inset-y-0 standalone:-top-[env(safe-area-inset-top)] standalone:bottom-auto standalone:h-[calc(var(--app-h,100dvh)+env(safe-area-inset-top))]">
+      {/* 지도 레이어(배경): 웹은 큰 뷰포트(lvh)로 상태바·플로팅 툴바 뒤까지 채운다. 데스크톱 폰 프레임에서는 프레임 높이에 맞춘다. PWA 는 이전처럼 상태바 뒤로 늘리고 --app-h 높이로 채운다. */}
+      <div className="fixed inset-x-0 top-0 mx-auto h-lvh max-w-md overflow-hidden bg-background min-[820px]:inset-y-0 min-[820px]:h-auto standalone:-top-[env(safe-area-inset-top)] standalone:h-[calc(var(--app-h,100dvh)+env(safe-area-inset-top))]">
         <MapView
           key={dark ? 'dark' : 'light'}
           places={current?.places ?? []}
@@ -99,42 +99,43 @@ export default function App() {
         />
       </div>
 
-      {/* UI 레이어: 웹에서는 상하를 safe area 안쪽에 두어 사파리 주소창·툴바에 가리지 않게 한다. PWA 는 컨테이너 여백 없이 --app-h 로 화면을 채우고, 버튼만 안쪽에 둔다. 빈 곳은 눌러도 아래 지도로 전달된다. */}
-      <div className="pointer-events-none fixed inset-x-0 top-[env(safe-area-inset-top)] bottom-[env(safe-area-inset-bottom)] mx-auto h-auto max-w-md standalone:top-0 standalone:bottom-auto standalone:h-[var(--app-h,100dvh)] min-[820px]:inset-y-0 min-[820px]:h-auto">
+      {/* UI 레이어: 웹은 보이는 영역(dvh)만큼만 잡고, 버튼은 safe area 만큼 안쪽에 둔다(컨테이너 패딩 없음). PWA 는 --app-h 로 화면을 채운다. 빈 곳은 눌러도 아래 지도로 전달된다. */}
+      <div className="pointer-events-none fixed inset-x-0 top-0 mx-auto h-dvh max-w-md standalone:h-[var(--app-h,100dvh)] min-[820px]:inset-y-0 min-[820px]:h-auto">
         <TopBar onShare={share} canShare={state.status !== 'local'} onSettings={() => setSettingsOpen(true)} />
         {toast && (
-          <p className="pointer-events-none absolute top-[4.25rem] left-1/2 z-30 -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-xs font-semibold whitespace-nowrap text-background shadow-lg standalone:top-[calc(env(safe-area-inset-top)+4.25rem)] min-[820px]:top-24">
+          <p className="pointer-events-none absolute top-[calc(env(safe-area-inset-top)+4.25rem)] left-1/2 z-30 -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-xs font-semibold whitespace-nowrap text-background shadow-lg min-[820px]:top-24">
             {toast}
           </p>
         )}
 
-        <BottomSheet onScrollList={followScroll}>
-          {state.status === 'loading' && <ListSkeleton />}
-          {state.status === 'missing' && <Missing />}
-          {current && (
-            <Tabs
-              value={String(current.day)}
-              onValueChange={(v) => {
-                setDay(Number(v))
-                setFollowId(null)
-                setSelectedId(null)
-              }}
+        {current ? (
+          <Tabs
+            value={String(current.day)}
+            onValueChange={(v) => {
+              setDay(Number(v))
+              setFollowId(null)
+              setSelectedId(null)
+            }}
+          >
+            <BottomSheet
+              onScrollList={followScroll}
+              header={
+                <div className="flex items-center border-b border-line bg-background">
+                  <TabsList className="min-w-0 flex-1 border-b-0 px-2">
+                    {days.map((d) => (
+                      <TabsTrigger key={d.day} value={String(d.day)}>
+                        {d.day}일차
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </div>
+              }
             >
-              <div className="sticky top-0 z-10 flex items-center border-b border-line bg-background">
-                <TabsList className="min-w-0 flex-1 border-b-0 px-2">
-                  {days.map((d) => (
-                    <TabsTrigger key={d.day} value={String(d.day)}>
-                      {d.day}일차
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </div>
-
               {days.map((d) => (
                 <TabsContent
                   key={d.day}
                   value={String(d.day)}
-                  className="px-5 pt-4 pb-24 standalone:pb-[calc(env(safe-area-inset-bottom)+6rem)]"
+                  className="px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+6rem)]"
                 >
                   <div className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold text-muted">
                     <p className="truncate">{d.title}</p>
@@ -156,11 +157,27 @@ export default function App() {
                   />
                 </TabsContent>
               ))}
-            </Tabs>
-          )}
-        </BottomSheet>
+            </BottomSheet>
+          </Tabs>
+        ) : (
+          <BottomSheet
+            onScrollList={followScroll}
+            header={
+              state.status === 'loading' ? (
+                <div className="flex items-center gap-3 border-b border-line bg-background px-5 py-3">
+                  {[0, 1, 2].map((i) => (
+                    <Skeleton key={i} className="h-5 w-12 rounded-full" />
+                  ))}
+                </div>
+              ) : undefined
+            }
+          >
+            {state.status === 'loading' && <ListSkeleton />}
+            {state.status === 'missing' && <Missing />}
+          </BottomSheet>
+        )}
         {canEdit && (
-          <div className="pointer-events-auto absolute right-4 bottom-4 z-30 flex items-center gap-2 standalone:bottom-[env(safe-area-inset-bottom)]">
+          <div className="pointer-events-auto absolute right-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-30 flex items-center gap-2 standalone:bottom-[env(safe-area-inset-bottom)]">
             {editing && (
               <button
                 onClick={() => setAdding(true)}
@@ -266,11 +283,6 @@ function DayList({
 function ListSkeleton() {
   return (
     <div aria-busy="true" aria-label="일정을 불러오는 중">
-      <div className="flex items-center gap-3 border-b border-line px-5 py-3">
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-5 w-12 rounded-full" />
-        ))}
-      </div>
       <div className="space-y-2 px-5 pt-4 pb-[2rem]">
         <Skeleton className="mb-3 h-5 w-40" />
         {[0, 1, 2, 3].map((i) => (
@@ -303,7 +315,7 @@ function Missing() {
 
 function TopBar({ onShare, canShare, onSettings }: { onShare: () => void; canShare: boolean; onSettings: () => void }) {
   return (
-    <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center px-4 pt-3 standalone:pt-[calc(env(safe-area-inset-top)+0.75rem)] min-[820px]:pt-12">
+    <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] min-[820px]:pt-12">
       <div className="flex items-center gap-2 rounded-full bg-background/90 py-1.5 pr-1.5 pl-4 shadow-md ring-1 ring-line backdrop-blur">
         <span className="size-2.5 rounded-full bg-brand" />
         <h1 className="text-sm font-bold">
@@ -322,7 +334,7 @@ function TopBar({ onShare, canShare, onSettings }: { onShare: () => void; canSha
       <button
         onClick={onSettings}
         aria-label="설정"
-        className="pointer-events-auto absolute top-3 right-4 flex size-11 items-center justify-center rounded-full bg-background/90 text-foreground shadow-md ring-1 ring-line backdrop-blur active:scale-95 standalone:top-[calc(env(safe-area-inset-top)+0.75rem)] min-[820px]:top-12"
+        className="pointer-events-auto absolute top-[calc(env(safe-area-inset-top)+0.75rem)] right-4 flex size-11 items-center justify-center rounded-full bg-background/90 text-foreground shadow-md ring-1 ring-line backdrop-blur active:scale-95 min-[820px]:top-12"
       >
         <Icon name="settings" />
       </button>
