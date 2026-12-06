@@ -81,7 +81,7 @@ function Lightbox({ photos, start, onClose }: { photos: Photo[]; start: number; 
   }, [onClose])
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="사진 크게 보기" className="fixed inset-x-0 top-0 z-[70] flex h-dvh flex-col bg-black standalone:h-[var(--app-h,100dvh)] min-[820px]:inset-y-0 min-[820px]:h-auto">
+    <div role="dialog" aria-modal="true" aria-label="사진 크게 보기" className="fixed inset-x-0 top-0 bottom-0 z-[70] flex min-h-[var(--app-h,0px)] flex-col bg-black min-[820px]:min-h-0">
       <div className="flex items-center justify-between px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-2 text-white min-[820px]:pt-12">
         <span className="text-sm font-semibold">
           {index + 1} / {photos.length}

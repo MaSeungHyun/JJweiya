@@ -53,6 +53,11 @@ body,
   min-height: 100dvh;
 }
 
+/* iOS 26 사파리는 상단·하단 바 색을 html/body 배경에서 가져온다(theme-color 는 무시). 투명으로 두면 흰색/검정이 된다. */
+html {
+  background-color: var(--background);
+}
+
 body {
   @apply bg-background text-foreground antialiased;
   -webkit-tap-highlight-color: transparent;

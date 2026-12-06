@@ -75,7 +75,7 @@ export function PlaceDetail({
 
   return (
     <div
-      className="fixed inset-x-0 top-0 z-40 flex h-dvh flex-col bg-background standalone:h-[var(--app-h,100dvh)] min-[820px]:inset-y-0 min-[820px]:h-auto"
+      className="fixed inset-x-0 top-0 bottom-0 z-40 flex min-h-[var(--app-h,0px)] flex-col bg-background min-[820px]:min-h-0"
       style={{ animation: 'slide-up 280ms ease-out both' }}
     >
       <div className="relative aspect-square max-h-[55%] w-full shrink-0 overflow-hidden bg-brand-soft">

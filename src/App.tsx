@@ -94,8 +94,11 @@ export default function App() {
 
   return (
     <DeviceFrame>
-      {/* 지도 레이어(배경): 웹은 큰 뷰포트(lvh)로 상태바·플로팅 툴바 뒤까지 채운다. 데스크톱 폰 프레임에서는 프레임 높이에 맞춘다. PWA 는 이전처럼 상태바 뒤로 늘리고 --app-h 높이로 채운다. */}
-      <div className="fixed inset-x-0 top-0 mx-auto h-lvh max-w-md overflow-hidden bg-background min-[820px]:inset-y-0 min-[820px]:h-auto standalone:-top-[env(safe-area-inset-top)] standalone:h-[calc(var(--app-h,100dvh)+env(safe-area-inset-top))]">
+      {/* 레이아웃 모델(웹·PWA 공통): 배경 레이어는 fixed 로 화면 끝까지, 버튼만 env(safe-area-inset-*) 안쪽에 둔다.
+          높이는 top/bottom 0(= 보이는 뷰포트)이고, 설치 앱에서만 viewport.ts 가 정해 주는 --app-h 가 최소 높이가 되어 웹뷰가 짧게 잡혀도 화면 끝까지 채운다.
+          사파리 탭(iOS 26)은 fixed 를 툴바 위(레이아웃 뷰포트)까지만 그리므로, 그 밖의 띠는 아래 상단 띠와 html 배경색으로 이어 붙인다. */}
+      {/* 지도 레이어(배경): 상태바 뒤와 시트 아래로 넘치게 깔아 둔다. 색은 지도 땅 색에 가까운 card 토큰. */}
+      <div className="fixed inset-x-0 -top-[env(safe-area-inset-top)] bottom-0 mx-auto min-h-[calc(var(--app-h,0px)+env(safe-area-inset-top)+3.5rem)] max-w-md overflow-hidden bg-card min-[820px]:inset-y-0 min-[820px]:min-h-0">
         <MapView
           key={dark ? 'dark' : 'light'}
           places={current?.places ?? []}
@@ -106,7 +109,7 @@ export default function App() {
       </div>
 
       {/* UI 레이어: 웹은 보이는 영역(dvh)만큼만 잡고, 버튼은 safe area 만큼 안쪽에 둔다(컨테이너 패딩 없음). PWA 는 --app-h 로 화면을 채운다. 빈 곳은 눌러도 아래 지도로 전달된다. */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 mx-auto h-dvh max-w-md standalone:h-[var(--app-h,100dvh)] min-[820px]:inset-y-0 min-[820px]:h-auto">
+      <div className="pointer-events-none fixed inset-x-0 top-0 bottom-0 mx-auto min-h-[var(--app-h,0px)] max-w-md min-[820px]:min-h-0">
         <TopBar onShare={share} canShare={state.status !== 'local'} onSettings={() => setSettingsOpen(true)} />
         {toast && (
           <p className="pointer-events-none absolute top-[calc(env(safe-area-inset-top)+4.25rem)] left-1/2 z-30 -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-xs font-semibold whitespace-nowrap text-background shadow-lg min-[820px]:top-24">
@@ -203,6 +206,9 @@ export default function App() {
           </div>
         )}
       </div>
+
+      {/* 사파리 탭 전용 상단 띠: iOS 26 사파리는 맨 위에 붙은 넓은 fixed 요소의 배경색으로 상태바를 칠한다. 지도 색(card)으로 맞춰 상태바와 지도가 이어 보이게 한다. 설치 앱은 상태바 뒤까지 지도가 그려지므로 숨긴다. */}
+      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-10 h-3 bg-card standalone:hidden min-[820px]:hidden" />
 
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {askPassword && (
