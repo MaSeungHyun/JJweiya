@@ -5,6 +5,9 @@ export type Photo = { src: string }
 const p = (id: string, count: number): Photo[] =>
   Array.from({ length: count }, (_, i) => ({ src: `/photos/${id}/${String(i + 1).padStart(2, '0')}.jpg` }))
 
+/** 목록용 작은 썸네일 (scripts/optimize_photos.py 가 장소마다 첫 사진으로 만든다) */
+export const thumbOf = (id: string) => (photos[id]?.length ? `/photos/${id}/thumb.jpg` : undefined)
+
 export const photos: Record<string, Photo[]> = {
   'tokyo-tower': p('tokyo-tower', 16),
   fudanotsuji: p('fudanotsuji', 1),
