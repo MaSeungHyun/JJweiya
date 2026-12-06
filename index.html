@@ -6,8 +6,17 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+      content="width=device-width, initial-scale=1.0"
     />
+    <script>
+      // 설치한 PWA에서만 화면을 상태바·홈 인디케이터 뒤까지 확장한다.
+      // 사파리 탭에서는 viewport-fit=cover 를 빼 두어, 플로팅 툴바 뒤로 들어가지 않는다.
+      if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) {
+        var meta = document.querySelector('meta[name="viewport"]')
+        if (meta) meta.setAttribute('content', 'width=device-width, initial-scale=1.0, viewport-fit=cover')
+        document.documentElement.classList.add('standalone')
+      }
+    </script>
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0f0f11" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
