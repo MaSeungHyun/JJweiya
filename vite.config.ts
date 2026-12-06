@@ -38,6 +38,12 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: { cacheName: 'photos', expiration: { maxEntries: 200 } },
           },
+          {
+            urlPattern: ({ url }) =>
+              url.hostname === 'firebasestorage.googleapis.com' || url.hostname.endsWith('.firebasestorage.app'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'user-photos', expiration: { maxEntries: 100 } },
+          },
         ],
       },
     }),

@@ -191,7 +191,7 @@ async function putPhoto(tripId: string, placeId: string, blob: Blob) {
   const ext = blob.type === 'image/webp' ? 'webp' : 'jpg'
   const path = `trips/${tripId}/places/${placeId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
   const fileRef = ref(storage, path)
-  await uploadBytes(fileRef, blob, { contentType: blob.type })
+  await uploadBytes(fileRef, blob, { contentType: blob.type, cacheControl: 'public, max-age=31536000, immutable' })
   return { src: await getDownloadURL(fileRef), path, at: Date.now() }
 }
 

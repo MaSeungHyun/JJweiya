@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { mapUrl, type Place } from '../data'
 import { isOwner } from '../lib/owner'
 import { hidePhoto, removeUserPhoto, uploadPlacePhoto } from '../lib/trip'
-import { photos, thumbOf, webpOf } from '../photos'
+import { heroOf, photos, thumbOf, webpOf } from '../photos'
+import { prefetchImages } from '../lib/prefetch'
 import { Icon } from './Icon'
 import { PasswordDialog } from './PasswordDialog'
 import { PhotoGallery } from './PhotoGallery'
@@ -26,6 +27,8 @@ export function PlaceDetail({
   const mine = place.userPhotos ?? []
   const all = [...base, ...mine.map((u) => ({ src: u.src }))]
   const hero = place.image ?? all[0]?.src
+  const heroSrc = hero ? webpOf(hero) : heroOf(place.id, place.image)
+  const thumb = thumbOf(place.id)
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(0)
@@ -65,6 +68,11 @@ export function PlaceDetail({
       if (input.current) input.current.value = ''
     }
   }
+
+  // 상세를 열면 나머지 추천 구도 사진도 미리 받아, 갤러리와 큰 보기가 바로 뜨게 한다.
+  const galleryKey = all.map((ph) => ph.src).join('|')
+  useEffect(() => prefetchImages(all.map((ph) => webpOf(ph.src))), [galleryKey])
+
   return (
     <div
       className="fixed inset-x-0 top-0 z-40 flex h-dvh flex-col bg-background standalone:h-[var(--app-h,100dvh)] min-[820px]:inset-y-0 min-[820px]:h-auto"
@@ -73,9 +81,11 @@ export function PlaceDetail({
       <div className="relative aspect-square max-h-[55%] w-full shrink-0 overflow-hidden bg-brand-soft">
         {hero ? (
           <SmartImage
-            src={webpOf(hero)}
-            placeholder={hero === photos[place.id]?.[0]?.src ? thumbOf(place.id) : undefined}
+            src={heroSrc}
+            placeholder={thumb && heroSrc !== thumb ? thumb : undefined}
             alt={place.name}
+            decoding="async"
+            fetchPriority="high"
             className="size-full object-cover object-[50%_35%]"
           />
         ) : (

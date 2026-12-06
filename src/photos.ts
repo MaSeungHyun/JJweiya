@@ -8,6 +8,13 @@ const p = (id: string, count: number): Photo[] =>
 /** 목록용 작은 썸네일 (scripts/optimize_photos.py 가 장소마다 첫 사진으로 만든다) */
 export const thumbOf = (id: string) => (photos[id]?.length ? `/photos-webp/${id}/thumb.webp` : undefined)
 
+/** 상세 대표 사진 주소. 목록 썸네일(thumb.webp)과 달리 첫 장의 WebP(또는 장소의 image)다. */
+export function heroOf(id: string, image?: string) {
+  if (image) return webpOf(image)
+  const first = photos[id]?.[0]?.src
+  return first ? webpOf(first) : undefined
+}
+
 /**
  * 화면에 그릴 때 쓰는 주소. 기본 사진은 같은 이름의 작은 WebP(public/photos-webp)로 바꾸고, 그 밖의 주소(앱에서 올린 사진)는 그대로 둔다.
  * Photo.src 와 hiddenPhotos 는 계속 .jpg 주소를 키로 쓰므로, 지운 사진 기록에는 영향이 없다.
