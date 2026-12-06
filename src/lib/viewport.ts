@@ -6,13 +6,41 @@ import { useEffect, type RefObject } from 'react'
  * 로드와 복귀 때 스크롤을 0 으로 되돌린다.
  * 지도와 손잡이(touch-action: none)는 브라우저 기본 스크롤 대신 자체 제스처를 쓰므로 막지 않는다.
  */
+declare global {
+  interface Window {
+    __vh?: string[]
+  }
+}
+
 export function usePinViewport(shell: RefObject<HTMLElement | null>) {
   useEffect(() => {
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
 
     // iOS 설치형 앱은 레이아웃 높이(innerHeight)를 화면보다 상태바만큼 짧게 주고도 배경은 맨 위부터 그린다.
     // 그러면 아래가 그만큼 칠해지지 않고 검게 남는다. 이럴 때는 기기 화면 높이로 직접 맞춘다.
+    // 켤 때마다 innerHeight 가 짧게(상태바만큼) 잡힐 때도, 정상으로 잡힐 때도 있다. 짧게 잡히면 viewport 메타를 잠깐 바꿨다 되돌려
+    // 웹뷰가 뷰포트를 다시 계산하게 한다. 무한 반복을 막으려고 켠 뒤 몇 번만 시도한다.
+    let nudges = 0
+    const t0 = performance.now()
+    const log = (window.__vh ??= [])
+    const note = () => {
+      const last = log.at(-1)
+      if (last?.startsWith(`${window.innerHeight}@`)) return
+      log.push(`${window.innerHeight}@${Math.round(performance.now() - t0)}`)
+    }
+    const nudge = () => {
+      const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]')
+      if (!meta || nudges >= 4) return
+      nudges++
+      const content = meta.content
+      meta.content = content.replace('viewport-fit=cover', 'viewport-fit=auto')
+      requestAnimationFrame(() => {
+        meta.content = content
+      })
+    }
+
     const fit = () => {
+      note()
       const root = document.documentElement
       const standalone =
         (navigator as Navigator & { standalone?: boolean }).standalone === true ||
@@ -20,6 +48,7 @@ export function usePinViewport(shell: RefObject<HTMLElement | null>) {
       const portrait = window.innerHeight > window.innerWidth
       const gap = screen.height - window.innerHeight
       if (standalone && portrait && gap > 0 && gap < 100) {
+        nudge()
         root.style.setProperty('--app-h', `${screen.height}px`)
         root.dataset.tall = ''
       } else {

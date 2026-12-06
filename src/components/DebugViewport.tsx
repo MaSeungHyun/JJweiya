@@ -19,6 +19,7 @@ export function DebugViewport() {
       setText(
         [
           `ver ${__APP_VERSION__}`,
+          `innerH ${window.__vh?.join(' ') ?? '-'}`,
           `standalone ${standalone}`,
           `screen ${screen.width}x${screen.height}`,
           `inner ${window.innerWidth}x${window.innerHeight}`,
