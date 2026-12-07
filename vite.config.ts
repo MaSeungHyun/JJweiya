@@ -1,21 +1,13 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { execSync } from 'node:child_process'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import pkg from './package.json' with { type: 'json' }
 
-// 배포 확인용 버전: 커밋 해시(Vercel 이면 VERCEL_GIT_COMMIT_SHA, 로컬이면 git) + 빌드 시각(한국 시간)
-function gitSha() {
-  const sha = process.env.VERCEL_GIT_COMMIT_SHA
-  if (sha) return sha.slice(0, 7)
-  try {
-    return execSync('git rev-parse --short HEAD').toString().trim()
-  } catch {
-    return 'dev'
-  }
-}
-const builtAt = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(5, 16)
-const appVersion = `${gitSha()} · ${builtAt}`
+// 설정 화면 맨 아래에 보이는 버전. package.json 의 version 을 쓰고, 끝자리는 세 자리로 맞춘다(1.0.1 → 1.0.001).
+// 자잘한 수정을 배포할 때마다 package.json 의 끝자리를 하나 올린다.
+const [major, minor, patch] = pkg.version.split('.')
+const appVersion = `${major}.${minor}.${patch.padStart(3, '0')}`
 
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(appVersion) },

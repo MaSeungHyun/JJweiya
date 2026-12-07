@@ -51,7 +51,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               <Switch label="지도 이동 애니메이션" checked={animate} onChange={(v) => update({ animate: v })} />
             </Row>
           </div>
-          <p className="mt-3 text-center text-xs text-muted">버전 {__APP_VERSION__}</p>
+          <p className="mt-3 text-center text-xs text-muted">ver {__APP_VERSION__}</p>
         </div>
       </DialogContent>
     </Dialog>

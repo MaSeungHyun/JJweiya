@@ -39,18 +39,40 @@ export function PlaceDetail({
   const [error, setError] = useState<string | null>(null)
   const [askPassword, setAskPassword] = useState<'photos' | 'memo' | null>(null)
   const [editingPhotos, setEditingPhotos] = useState(false)
-  const [editingMemo, setEditingMemo] = useState(false)
+  // 메모: 편집 버튼 없이 바로 적고, 포커스가 풀리거나(다른 곳을 누름) 상세를 닫으면 저장한다.
+  // 주인 기기가 아니면 처음 누를 때 비밀번호를 한 번 묻는다.
+  const [memoUnlocked, setMemoUnlocked] = useState(false)
+  const canWriteMemo = canEdit && (memoUnlocked || isOwner())
   const scroller = useRef<HTMLDivElement>(null)
   const memoInput = useRef<HTMLTextAreaElement>(null)
   // 메모를 적는 동안 메모칸이 키보드 위로 올라오게 한다.
-  useKeepAboveKeyboard(memoInput, scroller, editingMemo)
+  useKeepAboveKeyboard(memoInput, scroller, canWriteMemo)
   const [memo, setMemo] = useState(place.memo ?? '')
+  const memoRef = useRef(memo)
+  useEffect(() => {
+    memoRef.current = memo
+  }, [memo])
+  const savedMemo = useRef(place.memo ?? '')
+
+  // 다른 기기에서 바뀐 메모는, 지금 적고 있지 않을 때만 받아 온다.
+  useEffect(() => {
+    savedMemo.current = place.memo ?? ''
+    if (document.activeElement !== memoInput.current) setMemo(place.memo ?? '')
+  }, [place.memo])
 
   function saveMemo() {
-    updatePlace(tripId, place.id, { memo: memo.trim() || null })
-    setMemo(memo.trim())
-    setEditingMemo(false)
+    const next = memoRef.current.trim()
+    if (next === savedMemo.current.trim()) return
+    savedMemo.current = next
+    updatePlace(tripId, place.id, { memo: next || null })
   }
+
+  // 뒤로가기 등으로 상세가 닫힐 때 blur 가 오지 않을 수 있어, 닫힐 때도 저장한다.
+  const saveMemoRef = useRef(saveMemo)
+  useEffect(() => {
+    saveMemoRef.current = saveMemo
+  })
+  useEffect(() => () => saveMemoRef.current(), [])
 
   function remove(i: number) {
     if (!confirm('이 사진을 지울까요?')) return
@@ -111,7 +133,10 @@ export function PlaceDetail({
         <div className="absolute inset-0 bg-linear-to-b from-transparent via-transparent to-background" />
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--safe-area-top)+3.5rem)] bg-linear-to-b from-black/40 to-transparent" />
         <button
-          onClick={onBack}
+          onClick={() => {
+            saveMemo()
+            onBack()
+          }}
           aria-label="뒤로"
           className="absolute top-[max(0.75rem,var(--safe-area-top))] left-3 flex size-10 items-center justify-center rounded-full bg-background/80 shadow backdrop-blur active:scale-95 min-[820px]:top-12"
         >
@@ -244,37 +269,25 @@ export function PlaceDetail({
 
         {(canEdit || place.memo) && (
           <section>
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-lg font-bold">
-                <span className="h-5 w-1 rounded-full bg-brand" />
-                메모
-              </h2>
-              {canEdit && (
-                <button
-                  onClick={() => {
-                    if (editingMemo) saveMemo()
-                    else if (isOwner()) {
-                      setMemo(place.memo ?? '')
-                      setEditingMemo(true)
-                    } else setAskPassword('memo')
-                  }}
-                  className="rounded-full bg-card px-3 py-1.5 text-xs font-semibold text-muted ring-1 ring-line active:scale-95"
-                >
-                  {editingMemo ? '완료' : '편집'}
-                </button>
-              )}
-            </div>
-            {editingMemo ? (
+            <h2 className="mb-3 flex items-center gap-2 text-lg font-bold">
+              <span className="h-5 w-1 rounded-full bg-brand" />
+              메모
+            </h2>
+            {canWriteMemo ? (
               <textarea
                 ref={memoInput}
                 value={memo}
                 onChange={(e) => setMemo(e.target.value)}
+                onBlur={saveMemo}
                 placeholder="출구 번호, 환승 팁, 예약 정보 등을 적어 두세요"
-                className="min-h-28 w-full resize-none rounded-2xl bg-card p-4 text-sm leading-relaxed ring-1 ring-line outline-none focus:ring-2 focus:ring-brand"
+                className="field-sizing-content min-h-28 w-full resize-none rounded-2xl bg-card p-4 text-sm leading-relaxed ring-1 ring-line outline-none focus:ring-2 focus:ring-brand"
               />
             ) : (
-              <p className="min-h-16 rounded-2xl bg-card p-4 text-sm leading-relaxed whitespace-pre-wrap ring-1 ring-line">
-                {place.memo || <span className="text-muted">아직 메모가 없어요.</span>}
+              <p
+                onClick={canEdit ? () => setAskPassword('memo') : undefined}
+                className="min-h-16 rounded-2xl bg-card p-4 text-sm leading-relaxed whitespace-pre-wrap ring-1 ring-line"
+              >
+                {place.memo || <span className="text-muted">{canEdit ? '눌러서 메모를 적어 보세요.' : '아직 메모가 없어요.'}</span>}
               </p>
             )}
           </section>
@@ -284,8 +297,10 @@ export function PlaceDetail({
         <PasswordDialog
           onClose={() => setAskPassword(null)}
           onSuccess={() => {
-            if (askPassword === 'memo') setEditingMemo(true)
-            else setEditingPhotos(true)
+            if (askPassword === 'memo') {
+              setMemoUnlocked(true)
+              requestAnimationFrame(() => memoInput.current?.focus())
+            } else setEditingPhotos(true)
             setAskPassword(null)
           }}
         />
