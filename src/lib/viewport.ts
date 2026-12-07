@@ -31,15 +31,27 @@ export function usePinViewport(shell: RefObject<HTMLElement | null>) {
       (navigator as Navigator & { standalone?: boolean }).standalone === true ||
       matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches
     const iosTab = !standalone && navigator.maxTouchPoints > 0 && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)
+    //
+    // [실험] 상단도 채우기: 문서는 상태바 아래에서 시작하므로, #root 를 위쪽으로 pinTop 만큼 더 늘리고 문서를 pinTop 만큼
+    // 내려 둔 채로 고정한다. 그러면 #root 의 맨 위 pinTop 만큼이 상태바 밑으로 들어가 지도가 비친다.
+    // 타이틀·설정 버튼은 --safe-area-top 을 pinTop 으로 두어 상태바 아래에 그대로 둔다. 스크롤은 pin() 이 pinTop 에 묶는다.
     const probe = document.createElement('div')
-    probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;top:0;height:100lvh;width:0'
+    probe.style.cssText =
+      'position:absolute;visibility:hidden;pointer-events:none;top:0;height:100lvh;width:0;padding-top:env(safe-area-inset-top,0px)'
+    let pinTop = 0
     const extend = () => {
       if (!iosTab) return
       if (!probe.isConnected) document.body.appendChild(probe)
-      const lvh = probe.getBoundingClientRect().height
+      const style = getComputedStyle(probe)
+      const lvh = parseFloat(style.height)
+      const envTop = parseFloat(style.paddingTop) || 0
       const screenH = window.innerHeight > window.innerWidth ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height)
       const extra = Math.max(0, Math.round(screenH - lvh))
-      document.documentElement.style.setProperty('--root-extra', `${extra}px`)
+      // 상태바 높이: env 값이 있으면 그것, 없으면 (화면 - lvh) 의 절반(실측 120 → 60, 상태바 약 58~62)
+      pinTop = Math.round(envTop > 0 ? envTop : extra / 2)
+      const root = document.documentElement.style
+      root.setProperty('--root-extra', `${extra + pinTop}px`)
+      root.setProperty('--safe-area-top', `${pinTop}px`)
     }
 
     // #root 아래쪽 중 툴바(사파리)·키보드에 가려 안 보이는 높이. 떠 있는 버튼과 다이얼로그를 그만큼 올린다.
@@ -55,8 +67,8 @@ export function usePinViewport(shell: RefObject<HTMLElement | null>) {
     }
 
     const pin = () => {
-      window.scrollTo(0, 0)
-      document.documentElement.scrollTop = 0
+      extend()
+      if (window.scrollY !== pinTop || window.scrollX !== 0) window.scrollTo(0, pinTop)
       document.body.scrollTop = 0
       if (shell.current) {
         shell.current.style.transform = ''
@@ -116,6 +128,7 @@ export function usePinViewport(shell: RefObject<HTMLElement | null>) {
       document.removeEventListener('touchmove', onTouchMove)
       window.removeEventListener('wheel', onWheel)
       probe.remove()
+      document.documentElement.style.removeProperty('--safe-area-top')
       if (shell.current) shell.current.style.transform = ''
     }
   }, [shell])

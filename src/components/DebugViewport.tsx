@@ -27,7 +27,7 @@ export function DebugViewport() {
           `html ${document.documentElement.clientHeight} root ${px(document.getElementById('root'))}`,
           `main ${px(document.querySelector('main'))} safeB ${safe}`,
           `mainRect ${mainTop}~${mainBottom} scrollY ${Math.round(window.scrollY)} pageTop ${Math.round(vv?.pageTop ?? 0)}`,
-          `obscuredB ${document.documentElement.style.getPropertyValue('--obscured-bottom') || '-'} rootExtra ${document.documentElement.style.getPropertyValue('--root-extra') || '-'}`,
+          `obscuredB ${document.documentElement.style.getPropertyValue('--obscured-bottom') || '-'} rootExtra ${document.documentElement.style.getPropertyValue('--root-extra') || '-'} pinTop ${document.documentElement.style.getPropertyValue('--safe-area-top') || '-'}`,
         ].join('\n'),
       )
     }
