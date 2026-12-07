@@ -17,8 +17,9 @@ export function PasswordDialog({ onSuccess, onClose }: { onSuccess: () => void; 
             else setWrong(true)
           }}
         >
-          <DialogTitle className="text-lg font-bold">편집 비밀번호</DialogTitle>
-          <DialogDescription className="mt-1 text-sm text-muted">한 번 입력하면 한 달 동안 기억해요.</DialogDescription>
+          <DialogTitle className="text-lg font-bold">비밀번호</DialogTitle>
+          {/* 화면에는 안 보이고 화면 낭독기만 읽는다(Radix Dialog 는 설명이 없으면 경고를 낸다). */}
+          <DialogDescription className="sr-only">편집 비밀번호를 입력합니다.</DialogDescription>
           <input
             type="password"
             autoFocus

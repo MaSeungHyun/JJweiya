@@ -11,12 +11,11 @@ function Label({ children }: { children: string }) {
   return <p className="mb-1.5 text-xs font-semibold text-muted">{children}</p>
 }
 
-// 장소 수정: 이름, 관광지/식당, 일차, 메모, 노선·승강장. 삭제는 한 번 더 눌러야 한다.
+// 장소 수정: 이름, 관광지/식당, 일차, 노선·승강장. 삭제는 한 번 더 눌러야 한다. 메모는 상세 화면에서 바로 적는다.
 export function EditPlaceDialog({ tripId, place, days, onClose }: Props) {
   const [name, setName] = useState(place.name)
   const [kind, setKind] = useState<'spot' | 'food'>(place.kind ?? 'spot')
   const [day, setDay] = useState(place.day)
-  const [note, setNote] = useState(place.note ?? '')
   const [line, setLine] = useState(place.transit?.label ?? '')
   const [platform, setPlatform] = useState(place.transit?.platform ?? '')
   const [minutes, setMinutes] = useState(place.transit?.minutes?.toString() ?? '')
@@ -27,7 +26,6 @@ export function EditPlaceDialog({ tripId, place, days, onClose }: Props) {
     updatePlace(tripId, place.id, {
       name: name.trim() || place.name,
       kind,
-      note: note.trim() || null,
       transit: label
         ? {
             label,
@@ -48,7 +46,7 @@ export function EditPlaceDialog({ tripId, place, days, onClose }: Props) {
       <DialogContent>
         <div className="px-5 pt-5 pb-3">
           <DialogTitle className="text-lg font-bold">장소 수정</DialogTitle>
-          <DialogDescription className="sr-only">이름, 종류, 일차, 메모, 노선을 고칩니다.</DialogDescription>
+          <DialogDescription className="sr-only">이름, 종류, 일차, 노선을 고칩니다.</DialogDescription>
         </div>
 
         <div className="space-y-4 overflow-y-auto overscroll-contain px-5 pb-4">
@@ -84,11 +82,6 @@ export function EditPlaceDialog({ tripId, place, days, onClose }: Props) {
                 </option>
               ))}
             </select>
-          </div>
-
-          <div>
-            <Label>메모</Label>
-            <textarea className={cn(field, 'min-h-20 resize-none')} value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
 
           <div>
