@@ -8,12 +8,19 @@ export function BottomSheet({
   children,
   header,
   onScrollList,
+  resetKey,
 }: {
   children: ReactNode
   header?: ReactNode
   onScrollList?: (el: HTMLElement) => void
+  /** 이 값이 바뀌면 목록을 맨 위로 되돌린다(예: 일차를 바꿀 때). */
+  resetKey?: unknown
 }) {
   const wrap = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (list.current) list.current.scrollTop = 0
+  }, [resetKey])
   const [h, setH] = useState(0)
   const [full, setFull] = useState(false)
   const [dy, setDy] = useState<number | null>(null)
@@ -88,6 +95,7 @@ export function BottomSheet({
         {/* 접힌 상태에서도 보이는 높이만큼만 잡아 두어, 펼치지 않고도 목록을 스크롤할 수 있다. */}
         <div className="relative min-h-0 flex-1">
           <div
+            ref={list}
             onScroll={(e) => onScrollList?.(e.currentTarget)}
             className="h-full overflow-y-auto overscroll-contain bg-background [scrollbar-width:none]"
           >

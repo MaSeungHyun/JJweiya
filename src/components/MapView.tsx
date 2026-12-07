@@ -16,6 +16,8 @@ type Props = {
   me?: { lat: number; lng: number } | null
   /** 장소 사이 점선 동선. 순서가 없는 Plan B 에서는 끈다. */
   route?: boolean
+  /** 이 값이 바뀌면 장소 전체(또는 Plan B 는 내 위치와 가까운 곳)가 보이게 다시 맞춘다. */
+  overview?: number
 }
 
 const TOKYO = { lat: 35.68, lng: 139.74 }
@@ -61,7 +63,7 @@ function followZoom(m: google.maps.Map) {
 }
 
 // 지도 + 번호 핀 + 점선 동선. 핀을 누르면 onSelect, selectedId 는 크게 강조한다.
-export function MapView({ places, selectedId, followId = null, onSelect, me = null, route = true }: Props) {
+export function MapView({ places, selectedId, followId = null, onSelect, me = null, route = true, overview = 0 }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<google.maps.Map | null>(null)
   const markers = useRef<{ id: string; marker: google.maps.marker.AdvancedMarkerElement; el: HTMLElement }[]>([])
@@ -122,7 +124,7 @@ export function MapView({ places, selectedId, followId = null, onSelect, me = nu
     }
   }, [])
 
-  // 장소가 바뀌면 핀과 선을 다시 그리고 화면에 맞춘다
+  // 장소가 바뀌면 핀과 선을 다시 그린다
   useEffect(() => {
     const m = map.current
     if (!ready || !m || !box.current) return
@@ -155,10 +157,15 @@ export function MapView({ places, selectedId, followId = null, onSelect, me = nu
         },
       ],
     })
+  }, [ready, places, route])
 
-    // 내 위치가 있으면(Plan B) 내 위치와 가까운 장소 세 곳이 보이게, 없으면 모든 장소가 보이게 맞춘다.
+  // 화면 맞추기: 장소가 바뀌거나, 내 위치가 바뀌거나, 목록을 맨 위로 올렸을 때(overview).
+  // 내 위치가 있으면(Plan B) 내 위치와 가까운 장소 세 곳이 보이게, 없으면 모든 장소가 보이게 맞춘다.
+  useEffect(() => {
+    const m = map.current
+    if (!ready || !m || !box.current) return
     const focus = me ? [me, ...places.slice(0, 3)] : places
-    const key = places.map((p) => p.id).sort().join() + (me ? `@${me.lat.toFixed(4)},${me.lng.toFixed(4)}` : '')
+    const key = places.map((p) => p.id).sort().join() + (me ? `@${me.lat.toFixed(4)},${me.lng.toFixed(4)}` : '') + `#${overview}`
     const moved = key !== lastKey.current
     lastKey.current = key
     if (focus.length > 0 && moved) {
@@ -169,7 +176,7 @@ export function MapView({ places, selectedId, followId = null, onSelect, me = nu
       else go(m, to, size)
       first.current = false
     }
-  }, [ready, places, me, route])
+  }, [ready, places, me, overview])
 
   // 내 위치 파란 점
   useEffect(() => {

@@ -35,6 +35,9 @@ import { useUiStore } from './stores/useUiStore'
 
 const trip = resolveTrip()
 
+/** 목록이 이만큼(px) 안쪽이면 "맨 위"로 본다 */
+const TOP_SLACK = 8
+
 export default function App() {
   const state = useTrip(trip.tripId)
   const [splash, setSplash] = useState(true)
@@ -43,6 +46,8 @@ export default function App() {
     setDay, setSelectedId, setFollowId, setDetailId, setEditId, setAdding, setEditing, setAskPassword, setSettingsOpen, setToast,
   } = useUiStore()
   const scrollFrame = useRef(0)
+  // 이 값이 바뀌면 지도가 지금 보는 일차 전체가 보이게 다시 맞춘다(목록을 맨 위로 올렸을 때).
+  const [overview, setOverview] = useState(0)
   const shellRef = useRef<HTMLElement>(null)
   usePinViewport(shellRef)
   const dark = useIsDark()
@@ -88,12 +93,19 @@ export default function App() {
     return () => clearTimeout(t)
   }, [toast, setToast])
 
-  // 목록을 스크롤하는 동안 맨 위에 걸린 장소가 바뀌는 즉시 지도를 따라 옮긴다.
+  // 목록을 맨 위까지 올리면 지도는 그 일차 전체가 보이게 돌아가고, 스크롤을 시작하면 그때부터 맨 위에 걸린 장소를 순서대로 따라간다.
   // 스크롤 이벤트는 한 프레임에 한 번만 계산하고, 장소가 바뀔 때만 상태를 바꾼다(지도는 진행 중인 이동을 끊고 새 장소로 간다).
   function followScroll(list: HTMLElement) {
     if (scrollFrame.current) return
     scrollFrame.current = requestAnimationFrame(() => {
       scrollFrame.current = 0
+      if (list.scrollTop <= TOP_SLACK) {
+        if (useUiStore.getState().followId) {
+          setFollowId(null)
+          setOverview((n) => n + 1)
+        }
+        return
+      }
       const top = list.getBoundingClientRect().top
       for (const li of list.querySelectorAll<HTMLElement>('[data-place-id]')) {
         if (li.getBoundingClientRect().bottom > top) {
@@ -136,6 +148,7 @@ export default function App() {
           followId={followId}
           onSelect={select}
           me={planB ? loc.pos : null}
+          overview={overview}
           route={!planB}
         />
       </div>
@@ -160,6 +173,7 @@ export default function App() {
           >
             <BottomSheet
               onScrollList={followScroll}
+              resetKey={current.day}
               header={
                 <div className="flex items-center border-b border-line bg-background">
                   <TabsList className="min-w-0 flex-1 border-b-0 px-2">
