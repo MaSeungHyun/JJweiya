@@ -56,7 +56,7 @@ export function BottomSheet({
     <div ref={wrap} className="scroll-lock pointer-events-none absolute inset-0 z-20">
       <section
         className={cn(
-          'pointer-events-auto absolute inset-x-0 bottom-0 flex flex-col rounded-t-[1.75rem] bg-background shadow-[0_-8px_30px_-6px_rgba(0,0,0,0.25)] ring-1 ring-line',
+          'pointer-events-auto absolute inset-x-0 bottom-0 flex flex-col overflow-hidden rounded-t-2xl bg-background shadow-[0_-8px_30px_-6px_rgba(0,0,0,0.25)] ring-1 ring-line',
           dy === null && 'transition-[height] duration-300 ease-out',
         )}
         style={{ height }}

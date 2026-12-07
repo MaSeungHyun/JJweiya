@@ -37,6 +37,8 @@ const trip = resolveTrip()
 
 /** 목록이 이만큼(px) 안쪽이면 "맨 위"로 본다 */
 const TOP_SLACK = 8
+/** 스크롤로 장소를 따라갈 때, 목록 위 끝에서 이만큼(px) 아래에 걸린 카드를 고른다 */
+const FOLLOW_OFFSET = 10
 
 export default function App() {
   const state = useTrip(trip.tripId)
@@ -106,7 +108,8 @@ export default function App() {
         }
         return
       }
-      const top = list.getBoundingClientRect().top
+      // 목록 위 끝보다 FOLLOW_OFFSET 만큼 아래에 기준선을 두고, 이 선에 걸린 장소를 따라간다.
+      const top = list.getBoundingClientRect().top + FOLLOW_OFFSET
       for (const li of list.querySelectorAll<HTMLElement>('[data-place-id]')) {
         if (li.getBoundingClientRect().bottom > top) {
           const id = li.dataset.placeId ?? null
