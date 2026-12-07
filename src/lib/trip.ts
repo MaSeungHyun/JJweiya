@@ -13,7 +13,7 @@ import {
   type Firestore,
 } from 'firebase/firestore'
 import { useEffect, useMemo, useState } from 'react'
-import type { Place } from '../data'
+import type { Place, UserPhoto } from '../data'
 import { seedDays } from '../seed'
 import { stations as seedStations } from '../stations'
 import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage'
@@ -59,12 +59,17 @@ export type TripState =
   | { status: 'missing'; days: LiveDay[] }
   | { status: 'ready'; days: LiveDay[] }
 
+/** 별표(Plan B) 탭: 일차가 아닌 "시간이 빌 때 근처에서 할 만한 곳" 모음. day 가 0 인 장소다. */
+export const PLAN_B_DAY = 0
+
 function group(meta: DayMeta[], places: LivePlace[]): LiveDay[] {
-  return meta
-    .slice()
-    .sort((a, b) => a.day - b.day)
-    .map((m) => ({ ...m, places: places.filter((p) => p.day === m.day).sort((a, b) => a.order - b.order) }))
+  return [...meta.filter((m) => m.day !== PLAN_B_DAY).sort((a, b) => a.day - b.day), { day: PLAN_B_DAY, title: '시간이 빌 때 근처에서 할 만한 곳' }].map(
+    (m) => ({ ...m, places: places.filter((p) => p.day === m.day).sort((a, b) => a.order - b.order) }),
+  )
 }
+
+/** 탭·선택창에 보일 일차 이름 */
+export const dayLabel = (day: number) => (day === PLAN_B_DAY ? '★ Plan B' : `${day}일차`)
 
 export function useTrip(tripId: string): TripState {
   const [meta, setMeta] = useState<DayMeta[] | null | undefined>(undefined) // undefined: 불러오는 중, null: 없음
@@ -115,9 +120,16 @@ async function seedTrip(d: Firestore, tripId: string) {
   await batch.commit()
 }
 
-export function addPlace(tripId: string, day: number, place: Omit<PlaceDoc, 'day' | 'order'>, after: LivePlace[]) {
+export function addPlace(
+  tripId: string,
+  day: number,
+  place: Omit<PlaceDoc, 'day' | 'order'>,
+  after: LivePlace[],
+  /** 같은 목록 기준으로 연달아 넣을 때 몇 번째인지(0부터). 그만큼 뒤로 밀어 순서가 겹치지 않게 한다. */
+  nth = 0,
+) {
   if (!db) return
-  const order = (after.at(-1)?.order ?? 0) + STEP
+  const order = (Math.max(0, ...after.map((p) => p.order)) || 0) + STEP * (nth + 1)
   const ref = doc(collection(db, 'trips', tripId, 'places'))
   fire(setDoc(ref, clean({ ...place, day, order })))
 }
@@ -160,11 +172,12 @@ export function moveToDay(tripId: string, id: string, day: number, target: LiveP
 
 // ── 사진 업로드 ────────────────────────────────────────────────────────
 const MAX_SIDE = 1600
+const THUMB_SIDE = 400
 
-/** 큰 원본(수 MB)을 긴 변 1600px 로 줄이고 WebP 로 바꾼다. WebP 를 못 만드는 브라우저(사파리)는 JPEG 로 대신한다. */
-async function shrink(file: Blob): Promise<Blob> {
+/** 큰 원본(수 MB)을 긴 변 maxSide 로 줄이고 WebP 로 바꾼다. WebP 를 못 만드는 브라우저(사파리)는 JPEG 로 대신한다. */
+async function shrink(file: Blob, maxSide = MAX_SIDE): Promise<Blob> {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
-  const r = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height))
+  const r = Math.min(1, maxSide / Math.max(bmp.width, bmp.height))
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(bmp.width * r)
   canvas.height = Math.round(bmp.height * r)
@@ -187,23 +200,35 @@ function supportsWebp() {
   return webpSupport
 }
 
-async function putPhoto(tripId: string, placeId: string, blob: Blob) {
+async function putPhoto(tripId: string, placeId: string, blob: Blob, suffix = '') {
   if (!storage) throw new Error('사진 저장소가 설정되지 않았어요.')
   const ext = blob.type === 'image/webp' ? 'webp' : 'jpg'
-  const path = `trips/${tripId}/places/${placeId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
+  const path = `trips/${tripId}/places/${placeId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}${suffix}.${ext}`
   const fileRef = ref(storage, path)
   await uploadBytes(fileRef, blob, { contentType: blob.type, cacheControl: 'public, max-age=31536000, immutable' })
-  return { src: await getDownloadURL(fileRef), path, at: Date.now() }
+  return { src: await getDownloadURL(fileRef), path }
 }
 
-/** 사진을 줄여 Storage 에 올리고, 장소 문서의 userPhotos 에 주소를 붙인다. 연결이 있어야 한다. */
-export async function uploadPlacePhoto(tripId: string, placeId: string, file: File) {
-  if (!db) throw new Error('사진 저장소가 설정되지 않았어요.')
-  const blob = await shrink(file).catch(() => {
+/** 올리기 전 준비: 큰 사진(1600px)과 갤러리 칸용 작은 사진(400px)을 만든다. 작은 사진은 올리는 동안 미리보기로 쓴다. */
+export async function preparePhoto(file: File) {
+  try {
+    const [big, small] = await Promise.all([shrink(file), shrink(file, THUMB_SIDE)])
+    return { big, small }
+  } catch {
     throw new Error('이 사진 형식은 올릴 수 없어요. JPG 나 PNG 로 해 주세요.')
-  })
-  const photo = await putPhoto(tripId, placeId, blob)
+  }
+}
+
+/** 준비한 사진 두 장을 Storage 에 함께 올리고, 장소 문서의 userPhotos 에 붙인다. 연결이 있어야 한다. */
+export async function uploadPreparedPhoto(tripId: string, placeId: string, prepared: { big: Blob; small: Blob }) {
+  if (!db) throw new Error('사진 저장소가 설정되지 않았어요.')
+  const [big, small] = await Promise.all([
+    putPhoto(tripId, placeId, prepared.big),
+    putPhoto(tripId, placeId, prepared.small, '-thumb'),
+  ])
+  const photo: UserPhoto = { src: big.src, path: big.path, at: Date.now(), thumb: small.src, thumbPath: small.path }
   await updateDoc(doc(db, 'trips', tripId, 'places', placeId), { userPhotos: arrayUnion(photo) })
+  return photo
 }
 
 /** 기본(파일) 사진은 지울 수 없으니 장소 문서에 "가림" 표시를 남긴다. */
@@ -213,8 +238,11 @@ export function hidePhoto(tripId: string, placeId: string, src: string) {
 }
 
 /** 앱에서 올린 사진을 목록에서 빼고 Storage 파일도 지운다. 파일 삭제가 막혀 있어도 목록에서는 사라진다. */
-export function removeUserPhoto(tripId: string, placeId: string, photo: { src: string; path: string; at: number }) {
+export function removeUserPhoto(tripId: string, placeId: string, photo: UserPhoto) {
   if (!db) return
   fire(updateDoc(doc(db, 'trips', tripId, 'places', placeId), { userPhotos: arrayRemove(photo) }))
-  if (storage) deleteObject(ref(storage, photo.path)).catch(() => {})
+  if (storage) {
+    const st = storage
+    for (const path of [photo.path, photo.thumbPath]) if (path) deleteObject(ref(st, path)).catch(() => {})
+  }
 }

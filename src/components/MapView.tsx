@@ -12,6 +12,10 @@ type Props = {
   /** 목록을 스크롤하다 맨 위에 걸린 장소. 지도만 따라가고 선택은 하지 않는다. */
   followId?: string | null
   onSelect: (id: string) => void
+  /** 내 위치. 있으면 파란 점을 찍고, 화면을 내 위치와 가까운 장소 몇 곳에 맞춘다(Plan B). */
+  me?: { lat: number; lng: number } | null
+  /** 장소 사이 점선 동선. 순서가 없는 Plan B 에서는 끈다. */
+  route?: boolean
 }
 
 const TOKYO = { lat: 35.68, lng: 139.74 }
@@ -57,11 +61,12 @@ function followZoom(m: google.maps.Map) {
 }
 
 // 지도 + 번호 핀 + 점선 동선. 핀을 누르면 onSelect, selectedId 는 크게 강조한다.
-export function MapView({ places, selectedId, followId = null, onSelect }: Props) {
+export function MapView({ places, selectedId, followId = null, onSelect, me = null, route = true }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<google.maps.Map | null>(null)
   const markers = useRef<{ id: string; marker: google.maps.marker.AdvancedMarkerElement; el: HTMLElement }[]>([])
   const line = useRef<google.maps.Polyline | null>(null)
+  const meMarker = useRef<google.maps.marker.AdvancedMarkerElement | null>(null)
   const first = useRef(true)
   const lastKey = useRef('')
   const [ready, setReady] = useState(false)
@@ -138,7 +143,7 @@ export function MapView({ places, selectedId, followId = null, onSelect }: Props
     })
 
     const brand = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#e60033'
-    line.current = new google.maps.Polyline({
+    line.current = !route ? null : new google.maps.Polyline({
       map: m,
       path: places,
       strokeOpacity: 0,
@@ -151,18 +156,38 @@ export function MapView({ places, selectedId, followId = null, onSelect }: Props
       ],
     })
 
-    const key = places.map((p) => p.id).sort().join()
+    // 내 위치가 있으면(Plan B) 내 위치와 가까운 장소 세 곳이 보이게, 없으면 모든 장소가 보이게 맞춘다.
+    const focus = me ? [me, ...places.slice(0, 3)] : places
+    const key = places.map((p) => p.id).sort().join() + (me ? `@${me.lat.toFixed(4)},${me.lng.toFixed(4)}` : '')
     const moved = key !== lastKey.current
     lastKey.current = key
-    if (places.length > 0 && moved) {
+    if (focus.length > 0 && moved) {
       const { size, pad } = viewport(box.current)
-      const to = places.length === 1 ? cameraForPoint(places[0], 15, size, pad) : cameraForBounds(places, size, pad)
+      const to = focus.length === 1 ? cameraForPoint(focus[0], 15, size, pad) : cameraForBounds(focus, size, pad)
       // 처음 한 번은 바로 맞추고, 일차를 바꿀 때부터 날아간다.
       if (first.current) m.moveCamera(to)
       else go(m, to, size)
       first.current = false
     }
-  }, [ready, places])
+  }, [ready, places, me, route])
+
+  // 내 위치 파란 점
+  useEffect(() => {
+    const m = map.current
+    if (!ready || !m) return
+    if (!me) {
+      if (meMarker.current) meMarker.current.map = null
+      meMarker.current = null
+      return
+    }
+    if (!meMarker.current) {
+      const dot = document.createElement('div')
+      dot.className = 'size-4 rounded-full border-[3px] border-white bg-[#1a73e8] shadow-[0_0_0_6px_rgba(26,115,232,0.25)]'
+      meMarker.current = new google.maps.marker.AdvancedMarkerElement({ content: dot, title: '내 위치', zIndex: 5 })
+    }
+    meMarker.current.position = me
+    meMarker.current.map = m
+  }, [ready, me])
 
   // 선택된 핀 강조 + 가운데로 이동
   useEffect(() => {

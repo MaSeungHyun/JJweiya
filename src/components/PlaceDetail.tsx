@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { mapUrl, type Place } from '../data'
 import { useKeepAboveKeyboard } from '../lib/keyboard'
 import { isOwner } from '../lib/owner'
-import { hidePhoto, removeUserPhoto, updatePlace, uploadPlacePhoto } from '../lib/trip'
-import { heroOf, photos, thumbOf, webpOf } from '../photos'
+import { hidePhoto, preparePhoto, removeUserPhoto, updatePlace, uploadPreparedPhoto } from '../lib/trip'
+import { displaySrc, heroOf, orderedPhotos, photos, rememberLocal, thumbOf, tileSrc } from '../photos'
 import { prefetchImages } from '../lib/prefetch'
 import { Icon } from './Icon'
 import { PasswordDialog } from './PasswordDialog'
@@ -25,13 +25,14 @@ export function PlaceDetail({
   canEdit: boolean
   onBack: () => void
 }) {
-  const hidden = new Set(place.hiddenPhotos ?? [])
-  const base = (photos[place.id] ?? []).filter((ph) => !hidden.has(ph.src))
-  const mine = place.userPhotos ?? []
-  const all = [...base, ...mine.map((u) => ({ src: u.src }))]
-  const hero = place.image ?? all[0]?.src
-  const heroSrc = hero ? webpOf(hero) : heroOf(place.id, place.image)
-  const thumb = thumbOf(place.id)
+  // 추천 구도 사진: 가린 기본 사진을 빼고, 앱에서 올린 사진을 붙여, 꾹 눌러 바꾼 순서(photoOrder)대로.
+  // 대표 사진은 그 첫 장이다.
+  const all = orderedPhotos(place)
+  const hero = all[0]?.src ?? place.image
+  const heroSrc = hero ? displaySrc(hero) : heroOf(place.id, place.image)
+  const thumb = all[0] ? (all[0].src === photos[place.id]?.[0]?.src ? thumbOf(place.id) : tileSrc(all[0])) : undefined
+  // 올리는 중인 사진의 미리보기(로컬 사진). 다 올라가면 목록의 진짜 사진으로 바뀐다.
+  const [pending, setPending] = useState<string[]>([])
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(0)
@@ -76,8 +77,29 @@ export function PlaceDetail({
 
   function remove(i: number) {
     if (!confirm('이 사진을 지울까요?')) return
-    if (i < base.length) hidePhoto(tripId, place.id, base[i].src)
-    else removeUserPhoto(tripId, place.id, mine[i - base.length])
+    const src = all[i]?.src
+    const mine = place.userPhotos?.find((u) => u.src === src)
+    if (mine) removeUserPhoto(tripId, place.id, mine)
+    else if (src) hidePhoto(tripId, place.id, src)
+  }
+
+  // 꾹 눌러 끌어서 바꾼 순서를 저장한다.
+  function reorder(srcs: string[]) {
+    updatePlace(tripId, place.id, { photoOrder: srcs })
+  }
+
+  // 한 장 올리기: 줄인 사진을 만들자마자 그 자리에 미리보기를 넣고, 올라간 뒤에도 서버에서 다시 받지 않고 로컬 사진을 그대로 보여 준다.
+  async function uploadOne(file: File) {
+    const prepared = await preparePhoto(file)
+    const preview = URL.createObjectURL(prepared.small)
+    setPending((list) => [...list, preview])
+    try {
+      const photo = await uploadPreparedPhoto(tripId, place.id, prepared)
+      if (photo.thumb) rememberLocal(photo.thumb, preview)
+      rememberLocal(photo.src, URL.createObjectURL(prepared.big))
+    } finally {
+      setPending((list) => list.filter((u) => u !== preview))
+    }
   }
 
   async function upload(files: FileList | null) {
@@ -93,7 +115,7 @@ export function PlaceDetail({
       await Promise.all(
         Array.from({ length: Math.min(3, list.length) }, async () => {
           while (next < list.length) {
-            await uploadPlacePhoto(tripId, place.id, list[next++])
+            await uploadOne(list[next++])
             setDone((n) => n + 1)
           }
         }),
@@ -106,9 +128,13 @@ export function PlaceDetail({
     }
   }
 
-  // 상세를 열면 나머지 추천 구도 사진도 미리 받아, 갤러리와 큰 보기가 바로 뜨게 한다.
+  // 상세를 열면 갤러리 칸(작은 사진)을 먼저, 그다음 큰 보기용 사진을 미리 받아 둔다.
   const galleryKey = all.map((ph) => ph.src).join('|')
-  useEffect(() => prefetchImages(all.map((ph) => webpOf(ph.src))), [galleryKey])
+  useEffect(
+    () => prefetchImages([...all.map(tileSrc), ...all.map((ph) => displaySrc(ph.src))]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [galleryKey],
+  )
 
   return (
     <div
@@ -174,7 +200,9 @@ export function PlaceDetail({
             <PhotoGallery
               photos={all}
               name={place.name}
+              pending={pending}
               onRemove={editingPhotos ? remove : undefined}
+              onReorder={canEdit && (editingPhotos || isOwner()) ? reorder : undefined}
               action={
                 canUpload && (
                   <button

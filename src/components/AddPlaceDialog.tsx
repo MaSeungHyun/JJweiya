@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Station } from '../data'
 import { distanceKm } from '../lib/geo'
 import { loadMaps } from '../lib/maps'
-import { addPlace, type LivePlace } from '../lib/trip'
+import { addPlace, dayLabel, type LivePlace } from '../lib/trip'
 import { Icon } from './Icon'
 import { Skeleton } from './ui/skeleton'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
@@ -103,6 +103,7 @@ async function nearestStations(lat: number, lng: number): Promise<Station[]> {
 }
 
 // 장소 추가: 검색 → 고르면 좌표와 가까운 역을 받아 이 일차 맨 끝에 넣는다.
+// 하나 넣어도 창을 닫지 않고 입력칸을 비워, 이어서 계속 넣을 수 있다(순서는 다 넣은 뒤 편집 모드에서 바꾼다).
 export function AddPlaceDialog({ tripId, day, existing, onClose }: Props) {
   const [text, setText] = useState('')
   const [results, setResults] = useState<Result[] | null>(null)
@@ -111,6 +112,11 @@ export function AddPlaceDialog({ tripId, day, existing, onClose }: Props) {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
   const token = useRef<google.maps.places.AutocompleteSessionToken | null>(null)
   const seq = useRef(0)
+  const input = useRef<HTMLInputElement>(null)
+  // 이번에 넣은 장소 이름(최근 것이 앞). 방금 넣은 걸 알 수 있게 위에 보여 준다.
+  const [added, setAdded] = useState<string[]>([])
+  // 연달아 넣을 때 order 가 겹치지 않게, 이 창에서 넣은 개수만큼 뒤로 민다.
+  const addedCount = useRef(0)
 
   // 입력이 멈춘 뒤에만, 두 글자 이상일 때만 후보를 요청한다. (요청 수를 줄여 과금을 아낀다)
   useEffect(() => {
@@ -177,8 +183,17 @@ export function AddPlaceDialog({ tripId, day, existing, onClose }: Props) {
           ...(stations.length > 0 && { stations }),
         },
         existing,
+        addedCount.current++,
       )
-      onClose()
+      setAdded((list) => [r.name, ...list])
+      // 다음 장소를 바로 찾을 수 있게 비운다. 자동완성 세션은 장소 하나를 고르면 끝나므로 새로 만든다.
+      seq.current++
+      token.current = null
+      setText('')
+      setResults(null)
+      setSuggestions([])
+      setBusy(null)
+      input.current?.focus()
     } catch (e) {
       setError(e instanceof Error ? e.message : '추가하지 못했어요.')
       setBusy(null)
@@ -189,8 +204,16 @@ export function AddPlaceDialog({ tripId, day, existing, onClose }: Props) {
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="h-[80%]">
         <div className="px-5 pt-5 pb-3">
-          <DialogTitle className="text-lg font-bold">{day}일차에 장소 추가</DialogTitle>
-          <DialogDescription className="sr-only">장소를 검색해서 일정 맨 끝에 추가합니다.</DialogDescription>
+          <DialogTitle className="text-lg font-bold">{dayLabel(day)}에 장소 추가</DialogTitle>
+          <DialogDescription className="sr-only">장소를 검색해서 일정 맨 끝에 추가합니다. 여러 곳을 이어서 넣을 수 있습니다.</DialogDescription>
+          {added.length > 0 && (
+            <p className="mt-2 flex items-center gap-1.5 truncate text-xs font-semibold text-brand">
+              <Icon name="check" className="size-3.5 shrink-0" />
+              <span className="truncate">
+                {added[0]} 추가했어요{added.length > 1 && ` · 모두 ${added.length}곳`}
+              </span>
+            </p>
+          )}
         </div>
         <form
           className="flex gap-2 px-5 pb-3"
@@ -200,6 +223,7 @@ export function AddPlaceDialog({ tripId, day, existing, onClose }: Props) {
           }}
         >
           <input
+            ref={input}
             autoFocus
             value={text}
             onChange={(e) => {

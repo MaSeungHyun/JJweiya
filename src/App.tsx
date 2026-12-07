@@ -8,7 +8,7 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import DeviceFrame from './DeviceFrame'
 import { AddPlaceDialog } from './components/AddPlaceDialog'
 import { BottomSheet } from './components/BottomSheet'
@@ -22,7 +22,9 @@ import { PlaceRow } from './components/PlaceRow'
 import { Splash } from './components/Splash'
 import { Skeleton } from './components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs'
-import { removePlace, reorder, resolveTrip, shareUrl, useTrip, type LiveDay } from './lib/trip'
+import { dayLabel, PLAN_B_DAY, removePlace, reorder, resolveTrip, shareUrl, useTrip, type LiveDay, type LivePlace } from './lib/trip'
+import { distanceKm, formatKm } from './lib/geo'
+import { useMyLocation, type Point } from './lib/useMyLocation'
 import { isOwner } from './lib/owner'
 import { prefetchImages } from './lib/prefetch'
 import { usePinViewport } from './lib/viewport'
@@ -50,6 +52,16 @@ export default function App() {
   const current = days.find((d) => d.day === day) ?? days[0]
   const allPlaces = days.flatMap((d) => d.places)
   const detail = allPlaces.find((p) => p.id === detailId) ?? null
+
+  // 별표(Plan B) 탭: 내 위치에서 가까운 순으로 보여 준다. 위치는 탭을 처음 열 때 받고, 새로고침 버튼으로 다시 받는다.
+  const planB = current?.day === PLAN_B_DAY
+  const loc = useMyLocation(planB)
+  const planBPlaces = useMemo(() => {
+    const list = days.find((d) => d.day === PLAN_B_DAY)?.places ?? []
+    const pos = loc.pos
+    return pos ? [...list].sort((a, b) => distanceKm(pos, a) - distanceKm(pos, b)) : list
+  }, [days, loc.pos])
+  const mapPlaces = planB && !editing ? planBPlaces : (current?.places ?? [])
   const editPlace = allPlaces.find((p) => p.id === editId) ?? null
 
   // 목록 썸네일과 상세 대표 사진(장소마다 첫 사진)을 미리 받아 둔다. 지금 보는 날짜부터, 썸네일을 먼저.
@@ -108,10 +120,12 @@ export default function App() {
       <div className="scroll-lock absolute inset-0 bg-card">
         <MapView
           key={dark ? 'dark' : 'light'}
-          places={current?.places ?? []}
+          places={mapPlaces}
           selectedId={selectedId}
           followId={followId}
           onSelect={setSelectedId}
+          me={planB ? loc.pos : null}
+          route={!planB}
         />
       </div>
 
@@ -140,7 +154,7 @@ export default function App() {
                   <TabsList className="min-w-0 flex-1 border-b-0 px-2">
                     {days.map((d) => (
                       <TabsTrigger key={d.day} value={String(d.day)}>
-                        {d.day}일차
+                        {dayLabel(d.day)}
                       </TabsTrigger>
                     ))}
                   </TabsList>
@@ -155,22 +169,44 @@ export default function App() {
                 >
                   <div className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold text-muted">
                     <p className="truncate">{d.title}</p>
-                    <Legend />
+                    {d.day === PLAN_B_DAY ? (
+                      <button
+                        onClick={loc.refresh}
+                        disabled={loc.status === 'loading'}
+                        className="flex shrink-0 items-center gap-1 rounded-full bg-card px-3 py-1.5 text-xs font-semibold text-brand ring-1 ring-line active:scale-95 disabled:opacity-60"
+                      >
+                        <Icon name="locate-fixed" className={loc.status === 'loading' ? 'size-3.5 animate-spin' : 'size-3.5'} />
+                        {loc.status === 'loading' ? '찾는 중' : '내 위치로 새로고침'}
+                      </button>
+                    ) : (
+                      <Legend />
+                    )}
                   </div>
                   {state.status === 'local' && (
                     <p className="mb-3 rounded-xl bg-card px-3 py-2 text-xs text-muted ring-1 ring-line">
                       Firebase 설정 전이라 보기 전용이에요. (.env.local 에 설정을 넣어 주세요)
                     </p>
                   )}
-                  <DayList
-                    day={d}
-                    tripId={trip.tripId}
-                    editing={editing}
-                    selectedId={selectedId}
-                    onSelect={setSelectedId}
-                    onOpen={setDetailId}
-                    onEdit={setEditId}
-                  />
+                  {d.day === PLAN_B_DAY && !editing ? (
+                    <PlanBList
+                      places={planBPlaces}
+                      me={loc.pos}
+                      error={loc.status === 'error' ? loc.message : null}
+                      selectedId={selectedId}
+                      onSelect={setSelectedId}
+                      onOpen={setDetailId}
+                    />
+                  ) : (
+                    <DayList
+                      day={d}
+                      tripId={trip.tripId}
+                      editing={editing}
+                      selectedId={selectedId}
+                      onSelect={setSelectedId}
+                      onOpen={setDetailId}
+                      onEdit={setEditId}
+                    />
+                  )}
                 </TabsContent>
               ))}
             </BottomSheet>
@@ -293,6 +329,62 @@ function DayList({
         </ol>
       </SortableContext>
     </DndContext>
+  )
+}
+
+// 별표(Plan B) 목록: 내 위치에서 가까운 순. 순서를 직접 바꾸지 않고, 편집 모드에서는 일반 목록(DayList)으로 바뀐다.
+function PlanBList({
+  places,
+  me,
+  error,
+  selectedId,
+  onSelect,
+  onOpen,
+}: {
+  places: LivePlace[]
+  me: Point | null
+  error: string | null
+  selectedId: string | null
+  onSelect: (id: string) => void
+  onOpen: (id: string) => void
+}) {
+  const ids = places.map((p) => p.id)
+  return (
+    <>
+      {error && <p className="mb-3 rounded-xl bg-brand-soft px-3 py-2 text-xs text-brand">{error}</p>}
+      {places.length === 0 ? (
+        <p className="mb-3 rounded-2xl bg-card p-6 text-center text-sm leading-relaxed text-muted ring-1 ring-line">
+          아직 Plan B 장소가 없어요.
+          <br />
+          편집 → 추가로 시간이 빌 때 갈 만한 곳을 넣어 두세요.
+        </p>
+      ) : (
+        <DndContext>
+          <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+            <ol>
+              {places.map((p, i) => {
+                const km = me ? distanceKm(me, p) : null
+                return (
+                  <PlaceRow
+                    key={p.id}
+                    place={p}
+                    index={i}
+                    last={i === places.length - 1}
+                    selected={p.id === selectedId}
+                    editing={false}
+                    info={km != null ? `내 위치에서 ${formatKm(km)} · 걸어서 약 ${Math.max(1, Math.round((km * 1300) / 75))}분` : undefined}
+                    onSelect={() => onSelect(p.id)}
+                    onOpen={() => onOpen(p.id)}
+                    onEdit={() => {}}
+                    onDelete={() => {}}
+                  />
+                )
+              })}
+            </ol>
+          </SortableContext>
+        </DndContext>
+      )}
+    </>
   )
 }
 

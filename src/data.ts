@@ -5,6 +5,9 @@ export type PhotoSpot = {
 
 export type Station = { name: string; minutes: number }
 
+/** 앱에서 올린 사진. src 는 긴 변 1600px, thumb 는 목록·갤러리 칸용 긴 변 400px(예전에 올린 사진은 없을 수 있다). */
+export type UserPhoto = { src: string; path: string; at: number; thumb?: string; thumbPath?: string }
+
 export type Place = {
   id: string
   name: string
@@ -32,7 +35,9 @@ export type Place = {
   /** 상단 3분의 1에 깔리는 사진. 없으면 그라데이션 자리표시자를 보여준다. */
   image?: string
   /** 앱에서 올린 사진(Firebase Storage). */
-  userPhotos?: { src: string; path: string; at: number }[]
+  userPhotos?: UserPhoto[]
+  /** 추천 구도 사진 순서(사진 src 목록). 꾹 눌러 끌어서 바꾼다. 없는 사진은 원래 순서대로 뒤에 붙는다. */
+  photoOrder?: string[]
   /** 앱에서 지운(가린) 기본 사진의 주소 */
   hiddenPhotos?: string[]
   /** 있으면 상세 화면에 "찍을 사진" 섹션이 나온다. */

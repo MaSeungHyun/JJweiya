@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { moveToDay, removePlace, updatePlace, type LiveDay, type LivePlace } from '../lib/trip'
+import { dayLabel, moveToDay, removePlace, updatePlace, type LiveDay, type LivePlace } from '../lib/trip'
 import { cn } from '../lib/utils'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
 
@@ -80,7 +80,7 @@ export function EditPlaceDialog({ tripId, place, days, onClose }: Props) {
             <select className={field} value={day} onChange={(e) => setDay(Number(e.target.value))}>
               {days.map((d) => (
                 <option key={d.day} value={d.day}>
-                  {d.day}일차 · {d.title}
+                  {dayLabel(d.day)} · {d.title}
                 </option>
               ))}
             </select>

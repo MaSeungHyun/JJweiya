@@ -1,6 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { directionsUrl, type Place } from '../data'
 import { listThumbOf } from '../photos'
 import { distanceKm, formatKm } from '../lib/geo'
@@ -22,6 +22,8 @@ type Props = {
   onEdit: () => void
   /** 편집 모드에서 카드를 왼쪽으로 밀면 나오는 삭제 버튼 */
   onDelete: () => void
+  /** 이름 아래 한 줄 더(예: Plan B 의 "내 위치에서 1.2km") */
+  info?: ReactNode
 }
 
 const DELETE_W = 80 // 삭제 버튼 너비(px)
@@ -29,7 +31,7 @@ const GAP = 8 // 카드와 삭제 버튼 사이 간격(px)
 const OPEN = DELETE_W + GAP // 열렸을 때 카드가 밀려나는 거리
 
 // 바텀시트의 한 줄. 누르면 지도에서 강조하고, 오른쪽 화살표는 상세로 이동한다.
-export function PlaceRow({ place, index, last, selected, prev, editing, onSelect, onOpen, onEdit, onDelete }: Props) {
+export function PlaceRow({ place, index, last, selected, prev, editing, onSelect, onOpen, onEdit, onDelete, info }: Props) {
   // 왼쪽 스와이프: dx 는 손가락을 따라 움직이는 거리, open 이면 삭제 버튼이 열린 채로 멈춘다.
   const [open, setOpen] = useState(false)
   const [dx, setDx] = useState<number | null>(null)
@@ -175,6 +177,7 @@ export function PlaceRow({ place, index, last, selected, prev, editing, onSelect
           )}
           <button onClick={onSelect} className={cn('min-w-0 flex-1 py-3 text-left', thumb || editing ? 'px-3' : 'px-4')}>
             <p className="truncate font-semibold">{place.name}</p>
+            {info && <p className="truncate text-xs font-semibold text-brand">{info}</p>}
             {place.area && <p className="truncate text-xs text-muted">{place.area}</p>}
             {near && (
               <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted">
