@@ -17,7 +17,6 @@ import { Icon } from './components/Icon'
 import { MapView } from './components/MapView'
 import { PasswordDialog } from './components/PasswordDialog'
 import { SettingsDialog } from './components/SettingsDialog'
-import { DebugViewport } from './components/DebugViewport'
 import { PlaceDetail } from './components/PlaceDetail'
 import { PlaceRow } from './components/PlaceRow'
 import { Splash } from './components/Splash'
@@ -41,7 +40,7 @@ export default function App() {
     day, selectedId, followId, detailId, editId, adding, editing, askPassword, settingsOpen, toast,
     setDay, setSelectedId, setFollowId, setDetailId, setEditId, setAdding, setEditing, setAskPassword, setSettingsOpen, setToast,
   } = useUiStore()
-  const scrollTimer = useRef<number>(0)
+  const scrollFrame = useRef(0)
   const shellRef = useRef<HTMLElement>(null)
   usePinViewport(shellRef)
   const dark = useIsDark()
@@ -71,18 +70,21 @@ export default function App() {
     return () => clearTimeout(t)
   }, [toast, setToast])
 
-  // 스크롤이 멈추면 목록 맨 위에 걸린 장소로 지도를 따라 옮긴다.
+  // 목록을 스크롤하는 동안 맨 위에 걸린 장소가 바뀌는 즉시 지도를 따라 옮긴다.
+  // 스크롤 이벤트는 한 프레임에 한 번만 계산하고, 장소가 바뀔 때만 상태를 바꾼다(지도는 진행 중인 이동을 끊고 새 장소로 간다).
   function followScroll(list: HTMLElement) {
-    clearTimeout(scrollTimer.current)
-    scrollTimer.current = window.setTimeout(() => {
+    if (scrollFrame.current) return
+    scrollFrame.current = requestAnimationFrame(() => {
+      scrollFrame.current = 0
       const top = list.getBoundingClientRect().top
       for (const li of list.querySelectorAll<HTMLElement>('[data-place-id]')) {
         if (li.getBoundingClientRect().bottom > top) {
-          setFollowId(li.dataset.placeId ?? null)
+          const id = li.dataset.placeId ?? null
+          if (id !== useUiStore.getState().followId) setFollowId(id)
           return
         }
       }
-    }, 150)
+    })
   }
 
   async function share() {
@@ -212,7 +214,6 @@ export default function App() {
         )}
       </div>
       </main>
-      <DebugViewport />
 
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {askPassword && (

@@ -6,24 +6,9 @@ import { useEffect, type RefObject } from 'react'
  * 로드와 복귀 때 스크롤을 0 으로 되돌린다.
  * 지도와 손잡이(touch-action: none)는 브라우저 기본 스크롤 대신 자체 제스처를 쓰므로 막지 않는다.
  */
-declare global {
-  interface Window {
-    __vh?: string[]
-  }
-}
-
 export function usePinViewport(shell: RefObject<HTMLElement | null>) {
   useEffect(() => {
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
-
-    // 진단용: innerHeight 가 언제 어떻게 바뀌는지 남긴다.
-    const t0 = performance.now()
-    const log = (window.__vh ??= [])
-    const note = () => {
-      const last = log.at(-1)
-      if (last?.startsWith(`${window.innerHeight}@`)) return
-      log.push(`${window.innerHeight}@${Math.round(performance.now() - t0)}`)
-    }
 
     // iOS 사파리 탭은 문서가 상태바 아래에서 시작하고 100lvh 도 화면 맨 아래까지 닿지 않는다(실측: 화면 874, lvh 754).
     // 툴바 밑에 비치는 부분까지 채우려고 #root 를 (화면 높이 - lvh) 만큼 더 늘린다. 조금 넘쳐도 화면 밖이라 보이지 않는다.
@@ -56,7 +41,6 @@ export function usePinViewport(shell: RefObject<HTMLElement | null>) {
 
     // #root 아래쪽 중 툴바(사파리)·키보드에 가려 안 보이는 높이. 떠 있는 버튼과 다이얼로그를 그만큼 올린다.
     const measure = () => {
-      note()
       extend()
       const root = document.getElementById('root')
       const vv = window.visualViewport

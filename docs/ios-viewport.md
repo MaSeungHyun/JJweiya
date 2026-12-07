@@ -94,7 +94,8 @@ html, body              일반 흐름 (fixed 아님, overflow: hidden 없음)
 
 ## 8. 확인용 진단 표시
 
-`src/components/DebugViewport.tsx`는 화면 높이 값을 구석에 찍고 띠 두 개를 그린다. 문제가 다시 생기면 `App.tsx`에 `<DebugViewport />`를 붙여 확인한다.
+진단 표시는 지웠다. 문제가 다시 생기면 커밋 `b3cd364`의 `src/components/DebugViewport.tsx`를 되살려 `App.tsx`에 `<DebugViewport />`로 붙인다.
+그러면 화면 높이 값이 구석에 찍히고 띠 두 개가 그려진다.
 
 - 자홍색 띠: `#root` 맨 아래. 화면 밖에 있어야 한다.
 - 청록색 띠: 가려지지 않는 맨 아래. 사파리에서는 툴바 바로 위, 설치한 앱에서는 화면 맨 끝이어야 한다.
