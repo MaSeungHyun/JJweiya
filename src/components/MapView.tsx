@@ -189,13 +189,20 @@ export function MapView({ places, selectedId, followId = null, onSelect, me = nu
     meMarker.current.map = m
   }, [ready, me])
 
-  // 선택된 핀 강조 + 가운데로 이동
+  // 활성 핀 강조: 누른 장소가 있으면 그것, 없으면 목록을 스크롤해 지도가 따라간 장소.
+  const activeId = selectedId ?? followId
   useEffect(() => {
     markers.current.forEach(({ id, marker, el }) => {
-      const on = id === selectedId
+      const on = id === activeId
       el.style.transform = on ? 'scale(1.35)' : ''
+      el.firstElementChild?.classList.toggle('ring-4', on)
+      el.firstElementChild?.classList.toggle('ring-brand/25', on)
       marker.zIndex = on ? 10 : 1
     })
+  }, [activeId, places, ready])
+
+  // 누른 장소를 가운데로
+  useEffect(() => {
     const m = map.current
     const p = places.find((x) => x.id === selectedId)
     if (m && p && box.current) {

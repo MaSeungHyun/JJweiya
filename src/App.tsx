@@ -62,6 +62,12 @@ export default function App() {
     return pos ? [...list].sort((a, b) => distanceKm(pos, a) - distanceKm(pos, b)) : list
   }, [days, loc.pos])
   const mapPlaces = planB && !editing ? planBPlaces : (current?.places ?? [])
+  // 목록 카드와 지도 핀을 강조할 장소: 누른 장소, 없으면 스크롤해서 지도가 따라간 장소
+  const activeId = selectedId ?? followId
+  const select = (id: string) => {
+    setSelectedId(id)
+    setFollowId(null)
+  }
   const editPlace = allPlaces.find((p) => p.id === editId) ?? null
 
   // 목록 썸네일과 상세 대표 사진(장소마다 첫 사진)을 미리 받아 둔다. 지금 보는 날짜부터, 썸네일을 먼저.
@@ -92,7 +98,12 @@ export default function App() {
       for (const li of list.querySelectorAll<HTMLElement>('[data-place-id]')) {
         if (li.getBoundingClientRect().bottom > top) {
           const id = li.dataset.placeId ?? null
-          if (id !== useUiStore.getState().followId) setFollowId(id)
+          // 스크롤해서 맨 위 장소가 바뀌면 그 장소가 활성(목록·핀 강조)이 되도록, 눌러 둔 선택은 푼다.
+          const ui = useUiStore.getState()
+          if (id !== ui.followId) {
+            setFollowId(id)
+            if (ui.selectedId) setSelectedId(null)
+          }
           return
         }
       }
@@ -123,7 +134,7 @@ export default function App() {
           places={mapPlaces}
           selectedId={selectedId}
           followId={followId}
-          onSelect={setSelectedId}
+          onSelect={select}
           me={planB ? loc.pos : null}
           route={!planB}
         />
@@ -192,8 +203,8 @@ export default function App() {
                       places={planBPlaces}
                       me={loc.pos}
                       error={loc.status === 'error' ? loc.message : null}
-                      selectedId={selectedId}
-                      onSelect={setSelectedId}
+                      selectedId={activeId}
+                      onSelect={select}
                       onOpen={setDetailId}
                     />
                   ) : (
@@ -201,8 +212,8 @@ export default function App() {
                       day={d}
                       tripId={trip.tripId}
                       editing={editing}
-                      selectedId={selectedId}
-                      onSelect={setSelectedId}
+                      selectedId={activeId}
+                      onSelect={select}
                       onOpen={setDetailId}
                       onEdit={setEditId}
                     />
@@ -356,7 +367,7 @@ function PlanBList({
         <p className="mb-3 rounded-2xl bg-card p-6 text-center text-sm leading-relaxed text-muted ring-1 ring-line">
           아직 Plan B 장소가 없어요.
           <br />
-          편집 → 추가로 시간이 빌 때 갈 만한 곳을 넣어 두세요.
+          시간이 빌 때 갈 만한 곳을 넣어 두세요.
         </p>
       ) : (
         <DndContext>

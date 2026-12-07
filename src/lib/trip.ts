@@ -63,7 +63,7 @@ export type TripState =
 export const PLAN_B_DAY = 0
 
 function group(meta: DayMeta[], places: LivePlace[]): LiveDay[] {
-  return [...meta.filter((m) => m.day !== PLAN_B_DAY).sort((a, b) => a.day - b.day), { day: PLAN_B_DAY, title: '시간이 빌 때 근처에서 할 만한 곳' }].map(
+  return [...meta.filter((m) => m.day !== PLAN_B_DAY).sort((a, b) => a.day - b.day), { day: PLAN_B_DAY, title: '내 주변 Plan B' }].map(
     (m) => ({ ...m, places: places.filter((p) => p.day === m.day).sort((a, b) => a.order - b.order) }),
   )
 }
