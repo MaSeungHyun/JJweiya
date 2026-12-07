@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { mapUrl, type Place } from '../data'
+import { useKeepAboveKeyboard } from '../lib/keyboard'
 import { isOwner } from '../lib/owner'
 import { hidePhoto, removeUserPhoto, updatePlace, uploadPlacePhoto } from '../lib/trip'
 import { heroOf, photos, thumbOf, webpOf } from '../photos'
@@ -39,6 +40,10 @@ export function PlaceDetail({
   const [askPassword, setAskPassword] = useState<'photos' | 'memo' | null>(null)
   const [editingPhotos, setEditingPhotos] = useState(false)
   const [editingMemo, setEditingMemo] = useState(false)
+  const scroller = useRef<HTMLDivElement>(null)
+  const memoInput = useRef<HTMLTextAreaElement>(null)
+  // 메모를 적는 동안 메모칸이 키보드 위로 올라오게 한다.
+  useKeepAboveKeyboard(memoInput, scroller, editingMemo)
   const [memo, setMemo] = useState(place.memo ?? '')
 
   function saveMemo() {
@@ -114,7 +119,7 @@ export function PlaceDetail({
         </button>
       </div>
 
-      <div className="relative -mt-8 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 pt-0 pb-[calc(max(2rem,var(--safe-area-bottom))+var(--obscured-bottom))] [scrollbar-width:none]">
+      <div ref={scroller} className="relative -mt-8 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 pt-0 pb-[calc(max(2rem,var(--safe-area-bottom))+var(--obscured-bottom))] [scrollbar-width:none]">
         <header>
           {(place.area || place.time) && (
             <p className="text-sm font-semibold text-brand">
@@ -261,6 +266,7 @@ export function PlaceDetail({
             </div>
             {editingMemo ? (
               <textarea
+                ref={memoInput}
                 value={memo}
                 onChange={(e) => setMemo(e.target.value)}
                 placeholder="출구 번호, 환승 팁, 예약 정보 등을 적어 두세요"
