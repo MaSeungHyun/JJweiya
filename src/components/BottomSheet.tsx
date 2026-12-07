@@ -88,11 +88,28 @@ export function BottomSheet({
           {header}
         </div>
         {/* 접힌 상태에서도 보이는 높이만큼만 잡아 두어, 펼치지 않고도 목록을 스크롤할 수 있다. */}
-        <div
-          onScroll={(e) => onScrollList?.(e.currentTarget)}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background [scrollbar-width:none]"
-        >
-          {children}
+        <div className="relative min-h-0 flex-1">
+          <div
+            onScroll={(e) => onScrollList?.(e.currentTarget)}
+            className="h-full overflow-y-auto overscroll-contain bg-background [scrollbar-width:none]"
+          >
+            {children}
+          </div>
+          {/* 목록 위쪽(탭 바로 아래)과 아래쪽이 스르르 사라지게 덮는 그라데이션.
+              아래쪽은 툴바·홈 인디케이터에 가린 부분(--obscured-bottom)을 배경색으로 채운다. */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 z-10 h-5"
+            style={{ background: 'linear-gradient(to top, transparent, var(--background))' }}
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-10"
+            style={{
+              height: 'calc(3rem + var(--obscured-bottom))',
+              background: 'linear-gradient(to bottom, transparent, var(--background) 3rem)',
+            }}
+          />
         </div>
       </section>
     </div>
