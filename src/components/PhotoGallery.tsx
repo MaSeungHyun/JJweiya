@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { FrameContext } from '../frameContext'
 import { webpOf, type Photo } from '../photos'
 import { Icon } from './Icon'
 import { SmartImage } from './ui/skeleton'
@@ -63,6 +65,9 @@ export function PhotoGallery({
 function Lightbox({ photos, start, onClose }: { photos: Photo[]; start: number; onClose: () => void }) {
   const scroller = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(start)
+  // 상세 화면의 스크롤 영역(relative) 안에서 그리면 absolute 가 그 영역만 덮는다.
+  // 화면 전체를 덮도록 다이얼로그처럼 프레임(화면 크기 상자)으로 꺼내 그린다.
+  const frame = useContext(FrameContext)
 
   useEffect(() => {
     const el = scroller.current
@@ -80,7 +85,7 @@ function Lightbox({ photos, start, onClose }: { photos: Photo[]; start: number; 
     return () => removeEventListener('keydown', onKey)
   }, [onClose])
 
-  return (
+  return createPortal(
     <div role="dialog" aria-modal="true" aria-label="사진 크게 보기" className="absolute inset-0 z-[70] flex flex-col overflow-hidden overscroll-none bg-black">
       <div className="flex items-center justify-between px-4 pt-[max(0.75rem,var(--safe-area-top))] pb-2 text-white min-[820px]:pt-12">
         <span className="text-sm font-semibold">
@@ -106,6 +111,7 @@ function Lightbox({ photos, start, onClose }: { photos: Photo[]; start: number; 
         ))}
       </div>
       <div className="pb-[calc(max(1.5rem,var(--safe-area-bottom))+var(--obscured-bottom))]" />
-    </div>
+    </div>,
+    frame ?? document.body,
   )
 }
