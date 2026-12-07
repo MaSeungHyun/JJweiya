@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Place } from '../data'
-import { cameraForBounds, type Camera, cameraForPoint, flyTo, stopFly, type Pad, type Size } from '../lib/camera'
+import { cameraForBounds, type Camera, cameraForPoint, flyTo, settledZoom, stopFly, type Pad, type Size } from '../lib/camera'
+import { SHEET_PEEK } from '../lib/sheet'
 import { loadMaps } from '../lib/maps'
 import { Skeleton } from './ui/skeleton'
 import { resolveDark, useSettingsStore } from '../stores/useSettingsStore'
@@ -31,10 +32,28 @@ function makePin(n: number, i: number, kind: Place['kind']) {
   return outer
 }
 
+// --safe-area-top 은 calc(env(...)) 일 수 있어 문자열로는 못 읽는다. 보이지 않는 요소에 높이로 줘서 px 로 잰다.
+let probe: HTMLDivElement | null = null
+function safeAreaTop() {
+  if (!probe) {
+    probe = document.createElement('div')
+    probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;top:0;width:0;height:var(--safe-area-top)'
+    document.body.appendChild(probe)
+  }
+  return probe.getBoundingClientRect().height
+}
+
 function viewport(el: HTMLElement): { size: Size; pad: Pad } {
   const size = { w: el.clientWidth, h: el.clientHeight }
-  // 위는 상단바, 아래는 접힌 시트(높이의 40%)만큼 비워 둔다.
-  return { size, pad: { top: 90, left: 36, right: 36, bottom: Math.round(size.h * 0.4) + 24 } }
+  // 위는 상단바(상태바·safe area 포함), 아래는 접힌 시트만큼 비워 둔다. 시트 높이는 지도 상자와 같은 #root 기준이다.
+  const safeTop = safeAreaTop()
+  return { size, pad: { top: safeTop + 72, left: 36, right: 36, bottom: Math.round(size.h * SHEET_PEEK) + 24 } }
+}
+
+// 장소 하나로 갈 때의 줌. 날아가는 도중의 중간 줌이 아니라 목적지 줌을 기준으로 14~16 사이에 둬서,
+// 목록을 빠르게 넘겨도 매번 같은 줌·같은 자리(보이는 영역 가운데)에 핀이 온다.
+function followZoom(m: google.maps.Map) {
+  return Math.min(16, Math.max(14, Math.round(settledZoom(m) ?? 15)))
 }
 
 // 지도 + 번호 핀 + 점선 동선. 핀을 누르면 onSelect, selectedId 는 크게 강조한다.
@@ -156,7 +175,7 @@ export function MapView({ places, selectedId, followId = null, onSelect }: Props
     const p = places.find((x) => x.id === selectedId)
     if (m && p && box.current) {
       const { size, pad } = viewport(box.current)
-      go(m, cameraForPoint(p, Math.min(16, Math.max(14, m.getZoom() ?? 14)), size, pad), size)
+      go(m, cameraForPoint(p, followZoom(m), size, pad), size)
     }
   }, [selectedId, places, ready])
 
@@ -166,7 +185,7 @@ export function MapView({ places, selectedId, followId = null, onSelect }: Props
     const p = places.find((x) => x.id === followId)
     if (m && p && box.current) {
       const { size, pad } = viewport(box.current)
-      go(m, cameraForPoint(p, Math.min(16, Math.max(14, m.getZoom() ?? 14)), size, pad), size)
+      go(m, cameraForPoint(p, followZoom(m), size, pad), size)
     }
   }, [followId, ready])
 

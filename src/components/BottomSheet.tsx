@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { SHEET_FULL as FULL, SHEET_PEEK as PEEK } from '../lib/sheet'
 import { cn } from '../lib/utils'
-
-const FULL = 0.86 // 펼쳤을 때 높이(컨테이너 대비)
-const PEEK = 0.45 // 접었을 때 보이는 높이(화면의 1/3 과 1/2 사이)
 
 // 지도 위에 올라오는 바텀시트. 손잡이를 위아래로 끌거나 눌러서 접고 편다.
 // 손잡이와 일자 탭(header)은 같은 불투명 블록으로 두고, 목록만 그 아래에서 스크롤한다.

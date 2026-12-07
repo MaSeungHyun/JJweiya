@@ -42,9 +42,17 @@ export function cameraForBounds(points: Point[], size: Size, pad: Pad, maxZoom =
 
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
 let frame = 0
+/** 날아가는 중이면 그 목적지 줌. 날아가는 도중 getZoom() 은 곡선 때문에 중간값이라, 다음 목적지를 정할 때 이 값을 쓴다. */
+let flyingZoom: number | null = null
 
 export function stopFly() {
   cancelAnimationFrame(frame)
+  flyingZoom = null
+}
+
+/** 다음 이동의 기준 줌: 날아가는 중이면 그 목적지 줌, 아니면 지금 줌 */
+export function settledZoom(map: google.maps.Map) {
+  return flyingZoom ?? map.getZoom()
 }
 
 /**
@@ -65,6 +73,7 @@ export function flyTo(map: google.maps.Map, to: Camera, size: Size) {
   const arc = Math.min(3, Math.max(0, Math.log2(dist / Math.min(size.w, size.h)))) * 0.6
   const duration = Math.min(1500, 600 + 140 * Math.log2(1 + dist / 200))
   const start = performance.now()
+  flyingZoom = to.zoom
 
   const step = (now: number) => {
     const t = Math.min(1, (now - start) / duration)
@@ -74,6 +83,7 @@ export function flyTo(map: google.maps.Map, to: Camera, size: Size) {
       zoom: z0 + (to.zoom - z0) * e - arc * Math.sin(Math.PI * t),
     })
     if (t < 1) frame = requestAnimationFrame(step)
+    else flyingZoom = null
   }
   frame = requestAnimationFrame(step)
 }
