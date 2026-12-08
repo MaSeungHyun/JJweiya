@@ -8,7 +8,16 @@ import { Skeleton } from './ui/skeleton'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
 
 type Props = { tripId: string; day: number; existing: LivePlace[]; onClose: () => void }
-type Result = { id: string; name: string; address: string; lat: number; lng: number; types: string[] }
+type Result = {
+  id: string
+  name: string
+  address: string
+  lat: number
+  lng: number
+  types: string[]
+  rating?: number | null
+  ratingCount?: number | null
+}
 
 const FOOD_TYPES = ['restaurant', 'cafe', 'bakery', 'bar', 'food', 'meal_takeaway', 'meal_delivery', 'ramen_restaurant', 'sushi_restaurant']
 const WALK_M_PER_MIN = 75
@@ -29,12 +38,23 @@ async function searchPlaces(text: string): Promise<Result[]> {
   })
   return places.flatMap((p) =>
     p.location && p.displayName
-      ? [{ id: p.id, name: p.displayName, address: p.formattedAddress ?? '', lat: p.location.lat(), lng: p.location.lng(), types: p.types ?? [] }]
+      ? [
+          {
+            id: p.id,
+            name: p.displayName,
+            address: p.formattedAddress ?? '',
+            lat: p.location.lat(),
+            lng: p.location.lng(),
+            types: p.types ?? [],
+            rating: p.rating,
+            ratingCount: p.userRatingCount,
+          },
+        ]
       : [],
   )
 }
 
-const FIELDS = ['id', 'displayName', 'formattedAddress', 'location', 'types']
+const FIELDS = ['id', 'displayName', 'formattedAddress', 'location', 'types', 'rating', 'userRatingCount']
 
 // 입력하는 동안 뜨는 자동완성 후보. 후보를 고르면 같은 세션 토큰으로 상세를 받아 한 세션으로 묶는다.
 type Suggestion = { key: string; main: string; sub: string; types: string[]; prediction: google.maps.places.PlacePrediction }
@@ -75,6 +95,8 @@ async function resolveSuggestion(s: Suggestion): Promise<Result> {
     lat: place.location.lat(),
     lng: place.location.lng(),
     types: place.types ?? [],
+    rating: place.rating,
+    ratingCount: place.userRatingCount,
   }
 }
 
@@ -181,6 +203,9 @@ export function AddPlaceDialog({ tripId, day, existing, onClose }: Props) {
           lng: r.lng,
           ...(isFood(r.types) && { kind: 'food' as const }),
           ...(stations.length > 0 && { stations }),
+          ...(r.rating != null && { rating: r.rating }),
+          ...(r.ratingCount != null && { ratingCount: r.ratingCount }),
+          ratingAt: Date.now(),
         },
         existing,
         addedCount.current++,

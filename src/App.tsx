@@ -28,6 +28,7 @@ import { useMyLocation, type Point } from './lib/useMyLocation'
 import { isOwner } from './lib/owner'
 import { prefetchImages } from './lib/prefetch'
 import { usePinViewport } from './lib/viewport'
+import { useRatings } from './lib/rating'
 import { heroOf, listThumbOf } from './photos'
 import { storageEnabled } from './lib/firebase'
 import { useIsDark } from './stores/useSettingsStore'
@@ -42,6 +43,7 @@ const FOLLOW_OFFSET = 10
 
 export default function App() {
   const state = useTrip(trip.tripId)
+  useRatings(trip.tripId, state)
   const [splash, setSplash] = useState(true)
   const {
     day, selectedId, followId, detailId, editId, adding, editing, askPassword, settingsOpen, toast,
@@ -75,7 +77,23 @@ export default function App() {
     setSelectedId(id)
     setFollowId(null)
   }
+  // 지도에서 핀을 누르면 그 장소를 고르고, 목록도 그 카드가 맨 위에 오게 부드럽게 넘긴다.
+  // 이렇게 넘기는 동안에는 스크롤 따라가기(followScroll)가 선택을 바꾸지 않게 잠시 멈춘다.
+  const autoScrollUntil = useRef(0)
+  const selectFromMap = (id: string) => {
+    select(id)
+    const list = document.querySelector<HTMLElement>('[data-sheet-list]')
+    const li = list?.querySelector<HTMLElement>(`[data-place-id="${CSS.escape(id)}"]`)
+    if (!list || !li) return
+    const y = li.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop
+    autoScrollUntil.current = performance.now() + 800
+    list.scrollTo({ top: Math.max(0, y), behavior: 'smooth' })
+  }
   const editPlace = allPlaces.find((p) => p.id === editId) ?? null
+  // 시트를 접으면 탭 아래에 카드 한 장만 남겨, 지도에서 고른(또는 따라간) 장소를 보여 준다. 없으면 첫 장소.
+  const [collapsed, setCollapsed] = useState(false)
+  const miniIndex = Math.max(0, mapPlaces.findIndex((p) => p.id === activeId))
+  const miniPlace = mapPlaces[miniIndex]
 
   // 목록 썸네일과 상세 대표 사진(장소마다 첫 사진)을 미리 받아 둔다. 지금 보는 날짜부터, 썸네일을 먼저.
   const prefetchKey = [...(current?.places ?? []), ...allPlaces]
@@ -101,6 +119,12 @@ export default function App() {
     if (scrollFrame.current) return
     scrollFrame.current = requestAnimationFrame(() => {
       scrollFrame.current = 0
+      // 핀을 눌러 자동으로 넘기는 중: 스크롤이 이어지는 동안은 계속 멈춰 둔다(끝나면 곧 풀린다).
+      const now = performance.now()
+      if (now < autoScrollUntil.current) {
+        autoScrollUntil.current = Math.max(autoScrollUntil.current, now + 150)
+        return
+      }
       if (list.scrollTop <= TOP_SLACK) {
         if (useUiStore.getState().followId) {
           setFollowId(null)
@@ -149,7 +173,7 @@ export default function App() {
           places={mapPlaces}
           selectedId={selectedId}
           followId={followId}
-          onSelect={select}
+          onSelect={selectFromMap}
           me={planB ? loc.pos : null}
           overview={overview}
           route={!planB}
@@ -177,8 +201,20 @@ export default function App() {
             <BottomSheet
               onScrollList={followScroll}
               resetKey={current.day}
+              onCollapsedChange={setCollapsed}
+              mini={
+                miniPlace && (
+                  <MiniCard
+                    place={miniPlace}
+                    index={miniIndex}
+                    selected={miniPlace.id === activeId}
+                    onSelect={() => select(miniPlace.id)}
+                    onOpen={() => setDetailId(miniPlace.id)}
+                  />
+                )
+              }
               header={
-                <div className="flex items-center border-b border-line bg-background">
+                <div className="flex items-center border-b border-line">
                   <TabsList className="min-w-0 flex-1 border-b-0 px-2">
                     {days.map((d) => (
                       <TabsTrigger key={d.day} value={String(d.day)}>
@@ -244,7 +280,7 @@ export default function App() {
             onScrollList={followScroll}
             header={
               state.status === 'loading' ? (
-                <div className="flex items-center gap-3 border-b border-line bg-background px-5 py-3">
+                <div className="flex items-center gap-3 border-b border-line px-5 py-3">
                   {[0, 1, 2].map((i) => (
                     <Skeleton key={i} className="h-5 w-12 rounded-full" />
                   ))}
@@ -256,7 +292,7 @@ export default function App() {
             {state.status === 'missing' && <Missing />}
           </BottomSheet>
         )}
-        {canEdit && (
+        {canEdit && (editing || !collapsed) && (
           <div className="pointer-events-auto absolute right-4 bottom-[calc(max(1rem,var(--safe-area-bottom))+var(--obscured-bottom))] z-30 flex items-center gap-2">
             {editing && (
               <button
@@ -361,6 +397,44 @@ function DayList({
 }
 
 // 별표(Plan B) 목록: 내 위치에서 가까운 순. 순서를 직접 바꾸지 않고, 편집 모드에서는 일반 목록(DayList)으로 바뀐다.
+// 시트를 접었을 때 남는 카드 한 장. 목록과 똑같이 보이도록 같은 PlaceRow 를 쓴다.
+function MiniCard({
+  place,
+  index,
+  selected,
+  onSelect,
+  onOpen,
+}: {
+  place: LivePlace
+  index: number
+  selected: boolean
+  onSelect: () => void
+  onOpen: () => void
+}) {
+  return (
+    <div className="px-5 pt-3">
+      <DndContext>
+        <SortableContext items={[place.id]} strategy={verticalListSortingStrategy}>
+          <ol>
+            <PlaceRow
+              place={place}
+              index={index}
+              last
+              fixedHeight
+              selected={selected}
+              editing={false}
+              onSelect={onSelect}
+              onOpen={onOpen}
+              onEdit={() => {}}
+              onDelete={() => {}}
+            />
+          </ol>
+        </SortableContext>
+      </DndContext>
+    </div>
+  )
+}
+
 function PlanBList({
   places,
   me,

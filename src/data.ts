@@ -23,6 +23,11 @@ export type Place = {
   query?: string
   /** 구글 Place ID. 있으면 지도 링크가 정확히 그 장소를 가리킨다. */
   placeId?: string
+  /** 구글 별점(1~5)과 평가 수. 장소를 넣을 때와 앱이 주기적으로 채운다. */
+  rating?: number
+  ratingCount?: number
+  /** 별점을 마지막으로 확인한 시각(ms). 별점이 없는 곳도 다시 묻지 않게 적어 둔다. */
+  ratingAt?: number
   /** 가까운 역(도보 시간 포함) */
   stations?: Station[]
   /** 도착 예정 시간 (예: "09:30") */

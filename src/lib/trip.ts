@@ -134,9 +134,11 @@ export function addPlace(
   fire(setDoc(ref, clean({ ...place, day, order })))
 }
 
-export type PlacePatch = Partial<Omit<PlaceDoc, 'transit' | 'note' | 'memo'>> & {
+export type PlacePatch = Partial<Omit<PlaceDoc, 'transit' | 'note' | 'memo' | 'rating' | 'ratingCount'>> & {
   note?: string | null
   memo?: string | null
+  rating?: number | null
+  ratingCount?: number | null
   transit?: PlaceDoc['transit'] | null
 }
 
