@@ -36,14 +36,15 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // 목록 썸네일과 장소마다 대표(첫) 사진은 설치할 때 미리 담아 둔다. 앱을 켜자마자 상세가 바로 뜨고 오프라인에서도 보인다.
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}', 'photos-webp/*/{thumb,01}.webp'],
+        // 목록 썸네일과 장소마다 대표(첫) 사진·그 칸 썸네일은 설치할 때 미리 담아 둔다(약 3MB). 앱을 켜자마자 상세가 바로 뜨고 오프라인에서도 보인다.
+        // 나머지 사진(NN.webp, NN-thumb.webp)은 처음 볼 때 아래 runtimeCaching 이 담는다.
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}', 'photos-webp/*/{thumb,01,01-thumb}.webp'],
         // 추천 구도 사진: 한 번 본 사진은 기기에 저장해 오프라인에서도 보인다.
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/photos/') || url.pathname.startsWith('/photos-webp/'),
             handler: 'CacheFirst',
-            options: { cacheName: 'photos', expiration: { maxEntries: 200 } },
+            options: { cacheName: 'photos', expiration: { maxEntries: 400 } },
           },
           {
             urlPattern: ({ url }) =>

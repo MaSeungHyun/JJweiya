@@ -173,20 +173,30 @@ export function moveToDay(tripId: string, id: string, day: number, target: LiveP
 }
 
 // ── 사진 업로드 ────────────────────────────────────────────────────────
-const MAX_SIDE = 1600
-const THUMB_SIDE = 400
+const MAX_SIDE = 1600 // 큰 사진: 긴 변
+const THUMB_SIDE = 320 // 갤러리 칸용 작은 사진: 짧은 변(기본 사진의 NN-thumb.webp 와 같은 기준)
+// [WebP 품질, JPEG 품질]. WebP 를 못 만드는 브라우저(사파리)는 JPEG 로 대신하므로 둘 다 둔다.
+const BIG_QUALITY = [0.78, 0.8] as const
+const THUMB_QUALITY = [0.65, 0.7] as const
 
-/** 큰 원본(수 MB)을 긴 변 maxSide 로 줄이고 WebP 로 바꾼다. WebP 를 못 만드는 브라우저(사파리)는 JPEG 로 대신한다. */
-async function shrink(file: Blob, maxSide = MAX_SIDE): Promise<Blob> {
-  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
-  const r = Math.min(1, maxSide / Math.max(bmp.width, bmp.height))
+/**
+ * 원본(수 MB)을 줄여 WebP 로 바꾼다. 늘리지는 않는다.
+ * long 이면 긴 변을, short 이면 짧은 변을 그 길이로 맞춘다.
+ */
+async function shrink(
+  bmp: ImageBitmap,
+  size: { long: number } | { short: number },
+  [webpQ, jpegQ]: readonly [number, number],
+): Promise<Blob> {
+  const r = Math.min(1, 'long' in size ? size.long / Math.max(bmp.width, bmp.height) : size.short / Math.min(bmp.width, bmp.height))
   const canvas = document.createElement('canvas')
-  canvas.width = Math.round(bmp.width * r)
-  canvas.height = Math.round(bmp.height * r)
-  canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
-  bmp.close()
+  canvas.width = Math.max(1, Math.round(bmp.width * r))
+  canvas.height = Math.max(1, Math.round(bmp.height * r))
+  const ctx = canvas.getContext('2d')!
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height)
   // WebP 를 못 만드는 브라우저(아이폰 사파리)에서 먼저 시도했다 버리면 큰 PNG 를 한 번 더 만들어 느려지므로, 미리 알아 둔다.
-  const [type, quality] = supportsWebp() ? (['image/webp', 0.8] as const) : (['image/jpeg', 0.82] as const)
+  const [type, quality] = supportsWebp() ? (['image/webp', webpQ] as const) : (['image/jpeg', jpegQ] as const)
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality))
   if (!blob) throw new Error('사진을 변환하지 못했어요.')
   return blob
@@ -211,11 +221,20 @@ async function putPhoto(tripId: string, placeId: string, blob: Blob, suffix = ''
   return { src: await getDownloadURL(fileRef), path }
 }
 
-/** 올리기 전 준비: 큰 사진(1600px)과 갤러리 칸용 작은 사진(400px)을 만든다. 작은 사진은 올리는 동안 미리보기로 쓴다. */
+/** 올리기 전 준비: 큰 사진(긴 변 1600px)과 갤러리 칸용 작은 사진(짧은 변 320px)을 만든다. 작은 사진은 올리는 동안 미리보기로 쓴다. */
 export async function preparePhoto(file: File) {
   try {
-    const [big, small] = await Promise.all([shrink(file), shrink(file, THUMB_SIDE)])
-    return { big, small }
+    // 원본은 한 번만 디코딩해 두 크기를 모두 만든다(수 MB 사진을 두 번 풀지 않는다).
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
+    try {
+      const [big, small] = await Promise.all([
+        shrink(bmp, { long: MAX_SIDE }, BIG_QUALITY),
+        shrink(bmp, { short: THUMB_SIDE }, THUMB_QUALITY),
+      ])
+      return { big, small }
+    } finally {
+      bmp.close()
+    }
   } catch {
     throw new Error('이 사진 형식은 올릴 수 없어요. JPG 나 PNG 로 해 주세요.')
   }

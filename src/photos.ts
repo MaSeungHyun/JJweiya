@@ -37,10 +37,14 @@ export function orderedPhotos(place: PhotoPlace): Photo[] {
 /** 갤러리 칸에 그릴 작은 사진 주소 */
 export const tileSrc = (ph: Photo) => displaySrc(ph.thumb ?? ph.src)
 
+// src 는 기록용 .jpg 주소(화면에는 webpOf 로 바꿔 그린다). thumb 는 갤러리 칸·상세 위 큰 사진의 임시 그림으로 쓰는 작은 WebP(사진마다 하나).
 const p = (id: string, count: number): Photo[] =>
-  Array.from({ length: count }, (_, i) => ({ src: `/photos/${id}/${String(i + 1).padStart(2, '0')}.jpg` }))
+  Array.from({ length: count }, (_, i) => {
+    const n = String(i + 1).padStart(2, '0')
+    return { src: `/photos/${id}/${n}.jpg`, thumb: `/photos-webp/${id}/${n}-thumb.webp` }
+  })
 
-/** 목록용 작은 썸네일 (scripts/optimize_photos.py 가 장소마다 첫 사진으로 만든다) */
+/** 목록용 작은 썸네일 (scripts/make-webp.mjs 가 장소마다 첫 사진으로 만든다) */
 export const thumbOf = (id: string) => (photos[id]?.length ? `/photos-webp/${id}/thumb.webp` : undefined)
 
 /**
