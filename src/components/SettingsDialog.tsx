@@ -1,4 +1,5 @@
 import { useIsDark, useSettingsStore } from '../stores/useSettingsStore'
+import { isStandalone } from '../lib/install'
 import { cn } from '../lib/utils'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
 
@@ -33,7 +34,7 @@ function Row({ title, desc, children }: { title: string; desc: string; children:
   )
 }
 
-export function SettingsDialog({ onClose }: { onClose: () => void }) {
+export function SettingsDialog({ onClose, onInstall }: { onClose: () => void; onInstall: () => void }) {
   const dark = useIsDark()
   const animate = useSettingsStore((s) => s.animate)
   const update = useSettingsStore((s) => s.set)
@@ -50,6 +51,16 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             <Row title="지도 이동 애니메이션" desc="끄면 지도가 날아가지 않고 바로 이동해요.">
               <Switch label="지도 이동 애니메이션" checked={animate} onChange={(v) => update({ animate: v })} />
             </Row>
+            {!isStandalone() && (
+              <Row title="홈 화면에 추가" desc="앱처럼 주소창 없이 바로 열 수 있어요.">
+                <button
+                  onClick={onInstall}
+                  className="shrink-0 rounded-full bg-brand px-3.5 py-2 text-xs font-semibold text-white active:scale-95"
+                >
+                  추가하기
+                </button>
+              </Row>
+            )}
           </div>
           <p className="mt-3 text-center text-xs text-muted">ver {__APP_VERSION__}</p>
         </div>

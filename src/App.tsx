@@ -20,6 +20,8 @@ import { SettingsDialog } from './components/SettingsDialog'
 import { PlaceDetail } from './components/PlaceDetail'
 import { PlaceRow } from './components/PlaceRow'
 import { Splash } from './components/Splash'
+import { InstallDialog } from './components/InstallDialog'
+
 import { Skeleton } from './components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs'
 import { dayLabel, PLAN_B_DAY, removePlace, reorder, resolveTrip, shareUrl, useTrip, type LiveDay, type LivePlace } from './lib/trip'
@@ -45,6 +47,8 @@ export default function App() {
   const state = useTrip(trip.tripId)
   useRatings(trip.tripId, state)
   const [splash, setSplash] = useState(true)
+  // 홈 화면에 추가 안내. 저절로 띄우지 않고, 설정의 "홈 화면에 추가"를 눌렀을 때만 연다.
+  const [installOpen, setInstallOpen] = useState(false)
   const {
     day, selectedId, followId, detailId, editId, adding, editing, askPassword, settingsOpen, toast,
     setDay, setSelectedId, setFollowId, setDetailId, setEditId, setAdding, setEditing, setAskPassword, setSettingsOpen, setToast,
@@ -328,7 +332,20 @@ export default function App() {
       </div>
       </main>
 
-      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && (
+        <SettingsDialog
+          onClose={() => setSettingsOpen(false)}
+          onInstall={() => {
+            setSettingsOpen(false)
+            setInstallOpen(true)
+          }}
+        />
+      )}
+      {installOpen && (
+        <InstallDialog
+          onClose={() => setInstallOpen(false)}
+        />
+      )}
       {askPassword && (
         <PasswordDialog
           onClose={() => setAskPassword(false)}

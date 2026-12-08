@@ -32,7 +32,13 @@ export function PlaceDetail({
   const shown = all.find((ph) => ph.src === shownSrc) ?? all[0]
   const hero = shown?.src ?? place.image
   const heroSrc = hero ? displaySrc(hero) : heroOf(place.id, place.image)
-  const thumb = shown ? (shown.src === photos[place.id]?.[0]?.src ? thumbOf(place.id) : tileSrc(shown)) : undefined
+  // 큰 사진이 바뀌면 잠깐 이전 사진을 아래에 남겨 두었다가(겹쳐 바뀌는 동안) 새 사진으로 맞춘다.
+  const [under, setUnder] = useState<string | undefined>(heroSrc)
+  useEffect(() => {
+    const t = setTimeout(() => setUnder(heroSrc), 200)
+    return () => clearTimeout(t)
+  }, [heroSrc])
+  const thumb = shown ?(shown.src === photos[place.id]?.[0]?.src ? thumbOf(place.id) : tileSrc(shown)) : undefined
   // 올리는 중인 사진의 미리보기(로컬 사진). 다 올라가면 목록의 진짜 사진으로 바뀐다.
   const [pending, setPending] = useState<string[]>([])
   const input = useRef<HTMLInputElement>(null)
@@ -144,14 +150,20 @@ export function PlaceDetail({
       style={{ animation: 'slide-up 280ms ease-out both' }}
     >
       <div className="relative aspect-square max-h-[55%] w-full shrink-0 overflow-hidden bg-brand-soft">
+        {/* 바로 전 사진을 아래에 깔아 두고 새 사진을 짧게(0.15초) 겹쳐 띄운다. 미리 받아 둔 사진은 기다림 없이 바로 바뀐다. */}
+        {hero && under && under !== heroSrc && (
+          <img src={under} alt="" aria-hidden className="absolute inset-0 size-full object-cover object-[50%_35%]" />
+        )}
         {hero ? (
           <SmartImage
+            key={heroSrc}
+            style={{ animation: under && under !== heroSrc ? 'fade-in 150ms ease-out' : undefined }}
             src={heroSrc}
             placeholder={thumb && heroSrc !== thumb ? thumb : undefined}
             alt={place.name}
             decoding="async"
             fetchPriority="high"
-            className="size-full object-cover object-[50%_35%]"
+            className="size-full object-cover object-[50%_35%] duration-150"
           />
         ) : (
           <div className="flex size-full items-center justify-center text-brand/50">
