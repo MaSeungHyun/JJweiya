@@ -144,6 +144,20 @@ body {
   }
 }
 
+/* 접힌 시트의 카드 한 장을 넘길 때: 다음 장소는 아래에서, 이전 장소는 위에서 들어온다. */
+@keyframes mini-next {
+  from {
+    transform: translateY(60%);
+    opacity: 0;
+  }
+}
+@keyframes mini-prev {
+  from {
+    transform: translateY(-60%);
+    opacity: 0;
+  }
+}
+
 @keyframes pin-in {
   from {
     transform: scale(0);

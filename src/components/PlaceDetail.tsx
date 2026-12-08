@@ -26,11 +26,13 @@ export function PlaceDetail({
   onBack: () => void
 }) {
   // 추천 구도 사진: 가린 기본 사진을 빼고, 앱에서 올린 사진을 붙여, 꾹 눌러 바꾼 순서(photoOrder)대로.
-  // 대표 사진은 그 첫 장이다.
+  // 대표 사진(목록 썸네일)은 그 첫 장이다. 위의 큰 사진은 추천 구도를 옆으로 넘길 때 맨 앞 칸에 온 사진으로 바뀐다.
   const all = orderedPhotos(place)
-  const hero = all[0]?.src ?? place.image
+  const [shownSrc, setShownSrc] = useState<string | null>(null)
+  const shown = all.find((ph) => ph.src === shownSrc) ?? all[0]
+  const hero = shown?.src ?? place.image
   const heroSrc = hero ? displaySrc(hero) : heroOf(place.id, place.image)
-  const thumb = all[0] ? (all[0].src === photos[place.id]?.[0]?.src ? thumbOf(place.id) : tileSrc(all[0])) : undefined
+  const thumb = shown ? (shown.src === photos[place.id]?.[0]?.src ? thumbOf(place.id) : tileSrc(shown)) : undefined
   // 올리는 중인 사진의 미리보기(로컬 사진). 다 올라가면 목록의 진짜 사진으로 바뀐다.
   const [pending, setPending] = useState<string[]>([])
   const input = useRef<HTMLInputElement>(null)
@@ -203,6 +205,7 @@ export function PlaceDetail({
               pending={pending}
               onRemove={editingPhotos ? remove : undefined}
               onReorder={canEdit && (editingPhotos || isOwner()) ? reorder : undefined}
+              onFirstChange={setShownSrc}
               action={
                 canUpload && (
                   <button

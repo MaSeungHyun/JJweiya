@@ -94,6 +94,14 @@ export default function App() {
   const [collapsed, setCollapsed] = useState(false)
   const miniIndex = Math.max(0, mapPlaces.findIndex((p) => p.id === activeId))
   const miniPlace = mapPlaces[miniIndex]
+  // 접힌 카드를 위아래로 밀면 다음/이전 장소로 넘어간다(지도와 뒤의 목록도 함께 따라간다).
+  const [miniDir, setMiniDir] = useState<1 | -1 | 0>(0)
+  const stepMini = (d: 1 | -1) => {
+    const next = mapPlaces[miniIndex + d]
+    if (!next) return
+    setMiniDir(d)
+    selectFromMap(next.id)
+  }
 
   // 목록 썸네일과 상세 대표 사진(장소마다 첫 사진)을 미리 받아 둔다. 지금 보는 날짜부터, 썸네일을 먼저.
   const prefetchKey = [...(current?.places ?? []), ...allPlaces]
@@ -173,7 +181,10 @@ export default function App() {
           places={mapPlaces}
           selectedId={selectedId}
           followId={followId}
-          onSelect={selectFromMap}
+          onSelect={(id) => {
+            setMiniDir(0) // 핀으로 고르면 접힌 카드는 넘기는 애니메이션 없이 바뀐다
+            selectFromMap(id)
+          }}
           me={planB ? loc.pos : null}
           overview={overview}
           route={!planB}
@@ -210,6 +221,8 @@ export default function App() {
                     selected={miniPlace.id === activeId}
                     onSelect={() => select(miniPlace.id)}
                     onOpen={() => setDetailId(miniPlace.id)}
+                    onStep={stepMini}
+                    dir={miniDir}
                   />
                 )
               }
@@ -404,15 +417,55 @@ function MiniCard({
   selected,
   onSelect,
   onOpen,
+  onStep,
+  dir,
 }: {
   place: LivePlace
   index: number
   selected: boolean
   onSelect: () => void
   onOpen: () => void
+  /** 위로 밀면 1(다음), 아래로 밀면 -1(이전) */
+  onStep: (d: 1 | -1) => void
+  /** 마지막으로 넘긴 방향. 새 카드가 그쪽에서 들어온다. */
+  dir: 1 | -1 | 0
 }) {
+  // 손가락·마우스로 위아래로 30px 넘게 밀면 한 장 넘긴다. 민 뒤의 click 은 카드 누르기로 치지 않는다.
+  const drag = useRef<{ y: number; id: number } | null>(null)
+  const swiped = useRef(false)
+  const wheelAt = useRef(0)
   return (
-    <div className="px-5 pt-3">
+    <div
+      className="touch-none overflow-hidden px-5 pt-3"
+      onPointerDown={(e) => {
+        drag.current = { y: e.clientY, id: e.pointerId }
+        swiped.current = false
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current
+        if (!d || d.id !== e.pointerId) return
+        const dy = e.clientY - d.y
+        if (Math.abs(dy) < 30) return
+        drag.current = null
+        swiped.current = true
+        onStep(dy < 0 ? 1 : -1)
+      }}
+      onPointerUp={() => (drag.current = null)}
+      onPointerCancel={() => (drag.current = null)}
+      onClickCapture={(e) => {
+        if (!swiped.current) return
+        swiped.current = false
+        e.stopPropagation()
+        e.preventDefault()
+      }}
+      onWheel={(e) => {
+        // 트랙패드는 한 번 밀 때 wheel 이 여러 번 온다. 0.4초에 한 장만 넘긴다.
+        if (Math.abs(e.deltaY) < 10 || e.timeStamp - wheelAt.current < 400) return
+        wheelAt.current = e.timeStamp
+        onStep(e.deltaY > 0 ? 1 : -1)
+      }}
+    >
+      <div key={place.id} style={dir ? { animation: `${dir > 0 ? 'mini-next' : 'mini-prev'} 220ms ease-out` } : undefined}>
       <DndContext>
         <SortableContext items={[place.id]} strategy={verticalListSortingStrategy}>
           <ol>
@@ -431,6 +484,7 @@ function MiniCard({
           </ol>
         </SortableContext>
       </DndContext>
+      </div>
     </div>
   )
 }

@@ -19,6 +19,7 @@ export function PhotoGallery({
   pending = [],
   onRemove,
   onReorder,
+  onFirstChange,
 }: {
   photos: Photo[]
   name: string
@@ -32,7 +33,79 @@ export function PhotoGallery({
   onRemove?: (index: number) => void
   /** 주어지면 꾹 눌러 끌어서 순서를 바꿀 수 있다. 바뀐 순서의 src 목록을 받는다. */
   onReorder?: (srcs: string[]) => void
+  /** 가로로 넘기다 맨 앞 칸에 걸린 사진이 바뀔 때 그 src 를 알린다(상세 위 큰 사진을 바꾸는 데 쓴다). */
+  onFirstChange?: (src: string) => void
 }) {
+  const frame = useRef(0)
+  const first = useRef<string | null>(null)
+  // 맨 앞 칸(왼쪽 여백 바로 뒤)에 절반 넘게 걸쳐 있는 첫 사진을 고른다. 한 프레임에 한 번만 계산한다.
+  function onScroll(e: React.UIEvent<HTMLUListElement>) {
+    if (!onFirstChange || frame.current) return
+    const ul = e.currentTarget
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0
+      const left = ul.getBoundingClientRect().left + parseFloat(getComputedStyle(ul).paddingLeft)
+      for (const li of ul.querySelectorAll<HTMLElement>('[data-photo-src]')) {
+        const r = li.getBoundingClientRect()
+        if (r.right - r.width / 2 > left) {
+          const src = li.dataset.photoSrc!
+          if (src !== first.current) {
+            first.current = src
+            onFirstChange(src)
+          }
+          return
+        }
+      }
+    })
+  }
+  useEffect(() => () => cancelAnimationFrame(frame.current), [])
+
+  // PC 에서 마우스로 옆으로 끌어 넘기기(브라우저는 터치만 끌어서 스크롤한다).
+  // 끄는 동안은 칸 맞춤(snap)을 꺼 손을 그대로 따라가고, 놓으면 다시 켜서 가까운 칸에 붙인다.
+  // 꾹 눌러 순서 바꾸기는 0.35초 동안 거의 안 움직여야 시작하므로, 바로 끌면 스크롤이 된다.
+  const mouse = useRef<{ x: number; left: number; moved: boolean } | null>(null)
+  const sorting = useRef(false)
+  const swallowClick = useRef(false)
+  const mouseDrag = {
+    onPointerDown: (e: React.PointerEvent<HTMLUListElement>) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return
+      mouse.current = { x: e.clientX, left: e.currentTarget.scrollLeft, moved: false }
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLUListElement>) => {
+      const m = mouse.current
+      if (!m) return
+      // 꾹 눌러 순서 바꾸기가 시작됐으면 스크롤하지 않는다
+      if (sorting.current) {
+        mouse.current = null
+        return
+      }
+      const d = e.clientX - m.x
+      if (!m.moved) {
+        if (Math.abs(d) < 5) return
+        m.moved = true
+        e.currentTarget.style.scrollSnapType = 'none'
+      }
+      e.currentTarget.scrollLeft = m.left - d
+    },
+    onPointerUp: (e: React.PointerEvent<HTMLUListElement>) => {
+      if (mouse.current?.moved) {
+        e.currentTarget.style.scrollSnapType = ''
+        swallowClick.current = true
+        setTimeout(() => (swallowClick.current = false), 0)
+      }
+      mouse.current = null
+    },
+    onPointerLeave: (e: React.PointerEvent<HTMLUListElement>) => {
+      if (mouse.current?.moved) e.currentTarget.style.scrollSnapType = ''
+      mouse.current = null
+    },
+    onClickCapture: (e: React.MouseEvent) => {
+      if (!swallowClick.current) return
+      swallowClick.current = false
+      e.stopPropagation()
+      e.preventDefault()
+    },
+  }
   const [open, setOpen] = useState<number | null>(null)
   // 끌기를 마친 직후 따라오는 click 으로 크게 보기가 열리지 않게 한다.
   const dragged = useRef(false)
@@ -62,9 +135,18 @@ export function PhotoGallery({
         </h2>
         {action}
       </div>
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={() => navigator.vibrate?.(10)} onDragEnd={onDragEnd}>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={() => {
+          sorting.current = true
+          navigator.vibrate?.(10)
+        }}
+        onDragEnd={(e) => {
+          sorting.current = false
+          onDragEnd(e)
+        }}
+        onDragCancel={() => (sorting.current = false)}
+      >
         <SortableContext items={ids} strategy={horizontalListSortingStrategy}>
-          <ul className="-mx-5 flex snap-x scroll-px-5 gap-2.5 overflow-x-auto overscroll-contain px-5 pb-1 [scrollbar-width:none]">
+          <ul onScroll={onScroll} {...mouseDrag} className="-mx-5 flex snap-x scroll-px-5 gap-2.5 overflow-x-auto overscroll-contain px-5 pb-1 [scrollbar-width:none]">
             {leading && <li className="shrink-0 snap-start">{leading}</li>}
             {photos.map((ph, i) => (
               <Tile
@@ -112,6 +194,7 @@ function Tile({
   return (
     <li
       ref={setNodeRef}
+      data-photo-src={photo.src}
       style={{ transform: CSS.Translate.toString(transform), transition, zIndex: isDragging ? 10 : undefined }}
       className={cn('relative shrink-0 snap-start', isDragging && 'scale-105 drop-shadow-xl')}
     >
