@@ -231,7 +231,7 @@ export default function App() {
                 )
               }
               header={
-                <div className="flex items-center border-b border-line">
+                <div className="flex items-center">
                   <TabsList className="min-w-0 flex-1 border-b-0 px-2">
                     {days.map((d) => (
                       <TabsTrigger key={d.day} value={String(d.day)}>
@@ -297,7 +297,7 @@ export default function App() {
             onScrollList={followScroll}
             header={
               state.status === 'loading' ? (
-                <div className="flex items-center gap-3 border-b border-line px-5 py-3">
+                <div className="flex items-center gap-3 px-5 py-3">
                   {[0, 1, 2].map((i) => (
                     <Skeleton key={i} className="h-5 w-12 rounded-full" />
                   ))}
