@@ -1,8 +1,9 @@
 import { initializeApp } from 'firebase/app'
+import { getAuth } from 'firebase/auth'
 import { getStorage } from 'firebase/storage'
 import { connectFirestoreEmulator, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore'
 
-const env = import.meta.env as Record<string, string | undefined>
+const env = import.meta.env
 const config = {
   apiKey: env.VITE_FIREBASE_API_KEY,
   authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
@@ -11,11 +12,16 @@ const config = {
   storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
 }
 
-/** Firebase 설정이 .env.local 에 있으면 true. 없으면 앱은 내장 일정을 보기 전용으로 보여준다. */
+/** Firebase 설정이 .env.local 에 있으면 true. 없으면 로컬 데모 모드로 동작한다. */
 export const firebaseEnabled = Boolean(config.apiKey && config.projectId && config.appId)
 
+/** 카카오 REST API 키가 설정되어 있으면 true. */
+export const kakaoEnabled = Boolean(env.VITE_KAKAO_REST_API_KEY)
+
+export const app = firebaseEnabled ? initializeApp(config) : null
+export const auth = app ? getAuth(app) : null
+
 // 오프라인에서도 열리고, 바꾼 내용은 연결이 돌아오면 자동으로 올라간다.
-const app = firebaseEnabled ? initializeApp(config) : null
 export const db = app
   ? initializeFirestore(app, {
       localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),

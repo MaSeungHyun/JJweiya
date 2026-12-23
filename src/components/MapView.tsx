@@ -18,6 +18,8 @@ type Props = {
   route?: boolean
   /** 이 값이 바뀌면 장소 전체(또는 Plan B 는 내 위치와 가까운 곳)가 보이게 다시 맞춘다. */
   overview?: number
+  /** 장소가 비어 있을 때 보여 줄 기본 지도 중심 */
+  defaultCenter?: { lat: number; lng: number }
 }
 
 const TOKYO = { lat: 35.68, lng: 139.74 }
@@ -63,7 +65,7 @@ function followZoom(m: google.maps.Map) {
 }
 
 // 지도 + 번호 핀 + 점선 동선. 핀을 누르면 onSelect, selectedId 는 크게 강조한다.
-export function MapView({ places, selectedId, followId = null, onSelect, me = null, route = true, overview = 0 }: Props) {
+export function MapView({ places, selectedId, followId = null, onSelect, me = null, route = true, overview = 0, defaultCenter = TOKYO }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<google.maps.Map | null>(null)
   const markers = useRef<{ id: string; marker: google.maps.marker.AdvancedMarkerElement; el: HTMLElement }[]>([])
@@ -104,7 +106,7 @@ export function MapView({ places, selectedId, followId = null, onSelect, me = nu
         if (cancelled || !box.current) return
         const dark = resolveDark(useSettingsStore.getState().theme)
         map.current = new Map(box.current, {
-          center: TOKYO,
+          center: defaultCenter,
           zoom: 11,
           mapId: (import.meta.env.VITE_GOOGLE_MAP_ID as string | undefined) ?? 'DEMO_MAP_ID',
           colorScheme: dark ? google.maps.ColorScheme.DARK : google.maps.ColorScheme.LIGHT,

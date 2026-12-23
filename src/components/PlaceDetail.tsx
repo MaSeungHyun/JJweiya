@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { mapUrl, type Place } from '../data'
 import { useKeepAboveKeyboard } from '../lib/keyboard'
-import { isOwner } from '../lib/owner'
 import { hidePhoto, preparePhoto, removeUserPhoto, updatePlace, uploadPreparedPhoto } from '../lib/trip'
 import { displaySrc, heroOf, orderedPhotos, rememberLocal, tileSrc, type Photo } from '../photos'
 import { decodeImage, prefetchImages } from '../lib/prefetch'
 import { Icon } from './Icon'
-import { PasswordDialog } from './PasswordDialog'
 import { PhotoGallery } from './PhotoGallery'
 import { CircleProgress } from './ui/circle-progress'
 
@@ -16,12 +14,14 @@ export function PlaceDetail({
   tripId,
   canUpload,
   canEdit,
+  country,
   onBack,
 }: {
   place: Place
   tripId: string
   canUpload: boolean
   canEdit: boolean
+  country?: string
   onBack: () => void
 }) {
   // 추천 구도 사진: 가린 기본 사진을 빼고, 앱에서 올린 사진을 붙여, 꾹 눌러 바꾼 순서(photoOrder)대로.
@@ -48,12 +48,10 @@ export function PlaceDetail({
   const [done, setDone] = useState(0)
   const [total, setTotal] = useState(0)
   const [error, setError] = useState<string | null>(null)
-  const [askPassword, setAskPassword] = useState<'photos' | 'memo' | null>(null)
   const [editingPhotos, setEditingPhotos] = useState(false)
   // 메모: 편집 버튼 없이 바로 적고, 포커스가 풀리거나(다른 곳을 누름) 상세를 닫으면 저장한다.
   // 주인 기기가 아니면 처음 누를 때 비밀번호를 한 번 묻는다.
-  const [memoUnlocked, setMemoUnlocked] = useState(false)
-  const canWriteMemo = canEdit && (memoUnlocked || isOwner())
+  const canWriteMemo = canEdit
   const scroller = useRef<HTMLDivElement>(null)
   const memoInput = useRef<HTMLTextAreaElement>(null)
   // 메모를 적는 동안 메모칸이 키보드 위로 올라오게 한다.
@@ -188,7 +186,7 @@ export function PlaceDetail({
           <Icon name="map-pin" className="text-brand" />
           <p className="min-w-0 flex-1 text-sm leading-snug">{place.address ?? place.area ?? '지도에서 위치 확인'}</p>
           <a
-            href={mapUrl(place)}
+            href={mapUrl(place, country)}
             target="_blank"
             rel="noreferrer"
             className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand px-3.5 py-2 text-sm font-semibold text-white active:scale-95"
@@ -205,12 +203,12 @@ export function PlaceDetail({
               name={place.name}
               pending={pending}
               onRemove={editingPhotos ? remove : undefined}
-              onReorder={canEdit && (editingPhotos || isOwner()) ? reorder : undefined}
+              onReorder={canEdit && editingPhotos ? reorder : undefined}
               onFirstChange={setShownSrc}
               action={
                 canUpload && (
                   <button
-                    onClick={() => (editingPhotos || isOwner() ? setEditingPhotos((v) => !v) : setAskPassword('photos'))}
+                    onClick={() => setEditingPhotos((v) => !v)}
                     className="rounded-full bg-card px-3 py-1.5 text-xs font-semibold text-muted ring-1 ring-line active:scale-95"
                   >
                     {editingPhotos ? '완료' : '편집'}
@@ -316,7 +314,6 @@ export function PlaceDetail({
               />
             ) : (
               <p
-                onClick={canEdit ? () => setAskPassword('memo') : undefined}
                 className="min-h-16 rounded-2xl bg-card p-4 text-sm leading-relaxed whitespace-pre-wrap ring-1 ring-line"
               >
                 {place.memo || <span className="text-muted">{canEdit ? '눌러서 메모를 적어 보세요.' : '아직 메모가 없어요.'}</span>}
@@ -325,18 +322,6 @@ export function PlaceDetail({
           </section>
         )}
       </div>
-      {askPassword && (
-        <PasswordDialog
-          onClose={() => setAskPassword(null)}
-          onSuccess={() => {
-            if (askPassword === 'memo') {
-              setMemoUnlocked(true)
-              requestAnimationFrame(() => memoInput.current?.focus())
-            } else setEditingPhotos(true)
-            setAskPassword(null)
-          }}
-        />
-      )}
     </div>
   )
 }

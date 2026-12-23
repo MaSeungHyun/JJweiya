@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { resolveCountryPreset } from './countries'
 import { loadMaps } from './maps'
 import { updatePlace, type LivePlace, type TripState } from './trip'
 
@@ -7,8 +8,7 @@ const STALE_MS = 30 * 24 * 60 * 60 * 1000
 
 type Found = { rating?: number; ratingCount?: number }
 
-// 구글 장소 ID 가 있으면 그 장소의 별점을, 없으면(기본 일정) 이름으로 그 좌표 근처에서 찾아 가장 맞는 곳의 별점을 쓴다.
-async function lookup(p: LivePlace): Promise<Found> {
+async function lookup(p: LivePlace, region: string): Promise<Found> {
   await loadMaps()
   const { Place } = (await google.maps.importLibrary('places')) as google.maps.PlacesLibrary
   let found: google.maps.places.Place | undefined
@@ -20,7 +20,7 @@ async function lookup(p: LivePlace): Promise<Found> {
       textQuery: p.name,
       fields: ['rating', 'userRatingCount'],
       language: 'ko',
-      region: 'jp',
+      region,
       maxResultCount: 1,
       locationBias: { center: { lat: p.lat, lng: p.lng }, radius: 300 },
     })
@@ -29,13 +29,13 @@ async function lookup(p: LivePlace): Promise<Found> {
   return { rating: found?.rating ?? undefined, ratingCount: found?.userRatingCount ?? undefined }
 }
 
-// 별점이 없거나 오래된 장소를 하나씩 확인해 일정에 적어 둔다(모든 기기가 같은 값을 본다).
-// 확인했는데 별점이 없는 곳도 시각을 적어 두어, 열 때마다 다시 묻지 않는다.
-export function useRatings(tripId: string, state: TripState) {
+// 별점이 없거나 오래된 장소를 하나씩 확인해 일정에 적어 둔다(편집 권한이 있을 때만 쓴다).
+export function useRatings(tripId: string, state: TripState, canWrite: boolean) {
   const tried = useRef(new Set<string>())
 
   useEffect(() => {
-    if (state.status !== 'ready') return
+    if (state.status !== 'ready' || !canWrite) return
+    const region = resolveCountryPreset(state.trip.country).region
     const now = Date.now()
     const todo = state.days
       .flatMap((d) => d.places)
@@ -45,14 +45,14 @@ export function useRatings(tripId: string, state: TripState) {
     ;(async () => {
       for (const p of todo) {
         try {
-          const { rating, ratingCount } = await lookup(p)
+          const { rating, ratingCount } = await lookup(p, region)
           updatePlace(tripId, p.id, { rating: rating ?? null, ratingCount: ratingCount ?? null, ratingAt: Date.now() })
         } catch (e) {
           console.warn('별점을 가져오지 못했어요', p.name, e)
         }
       }
     })()
-  }, [tripId, state])
+  }, [tripId, state, canWrite])
 }
 
 /** 평가 수를 짧게: 1234 → 1,234, 12345 → 1.2만 */

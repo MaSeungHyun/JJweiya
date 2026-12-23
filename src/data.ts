@@ -55,14 +55,14 @@ export type Day = {
   places: Place[]
 }
 
-export function mapUrl(place: Place) {
+export function mapUrl(place: Place, country = '일본') {
   const id = place.placeId ? `&query_place_id=${encodeURIComponent(place.placeId)}` : ''
-  return `https://www.google.com/maps/search/?api=1&query=${searchQuery(place)}${id}`
+  return `https://www.google.com/maps/search/?api=1&query=${searchQuery(place, country)}${id}`
 }
 
-function searchQuery(place: Place) {
+function searchQuery(place: Place, country: string) {
   return encodeURIComponent(
-    place.query ?? [place.name, place.address ?? place.area, '일본'].filter(Boolean).join(' '),
+    place.query ?? [place.name, place.address ?? place.area, country].filter(Boolean).join(' '),
   )
 }
 

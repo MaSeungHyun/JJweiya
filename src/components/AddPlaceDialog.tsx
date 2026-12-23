@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import type { Station } from '../data'
 import { distanceKm } from '../lib/geo'
 import { loadMaps } from '../lib/maps'
+import { resolveCountryPreset } from '../lib/countries'
 import { addPlace, dayLabel, type LivePlace } from '../lib/trip'
 import { Icon } from './Icon'
 import { Skeleton } from './ui/skeleton'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
 
-type Props = { tripId: string; day: number; existing: LivePlace[]; onClose: () => void }
+type Props = { tripId: string; day: number; existing: LivePlace[]; country?: string; onClose: () => void }
 type Result = {
   id: string
   name: string
@@ -23,18 +24,18 @@ const FOOD_TYPES = ['restaurant', 'cafe', 'bakery', 'bar', 'food', 'meal_takeawa
 const WALK_M_PER_MIN = 75
 const isFood = (types: string[]) => types.some((t) => FOOD_TYPES.includes(t))
 const hasHangul = (s: string) => /[가-힣]/.test(s)
-const TOKYO = { lat: 35.68, lng: 139.74 }
+const DEFAULT_CENTER = { lat: 35.68, lng: 139.74 }
 
-async function searchPlaces(text: string): Promise<Result[]> {
+async function searchPlaces(text: string, region: string, center: { lat: number; lng: number }): Promise<Result[]> {
   await loadMaps()
   const { Place } = (await google.maps.importLibrary('places')) as google.maps.PlacesLibrary
   const { places } = await Place.searchByText({
     textQuery: text,
     fields: FIELDS,
     language: 'ko',
-    region: 'jp',
+    region,
     maxResultCount: 6,
-    locationBias: TOKYO,
+    locationBias: center,
   })
   return places.flatMap((p) =>
     p.location && p.displayName
@@ -59,15 +60,15 @@ const FIELDS = ['id', 'displayName', 'formattedAddress', 'location', 'types', 'r
 // 입력하는 동안 뜨는 자동완성 후보. 후보를 고르면 같은 세션 토큰으로 상세를 받아 한 세션으로 묶는다.
 type Suggestion = { key: string; main: string; sub: string; types: string[]; prediction: google.maps.places.PlacePrediction }
 
-async function suggest(text: string, token: google.maps.places.AutocompleteSessionToken): Promise<Suggestion[]> {
+async function suggest(text: string, token: google.maps.places.AutocompleteSessionToken, region: string, center: { lat: number; lng: number }): Promise<Suggestion[]> {
   await loadMaps()
   const { AutocompleteSuggestion } = (await google.maps.importLibrary('places')) as google.maps.PlacesLibrary
   const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
     input: text,
     sessionToken: token,
-    locationBias: TOKYO,
+    locationBias: center,
     language: 'ko',
-    region: 'jp',
+    region,
   })
   return suggestions.flatMap((s) =>
     s.placePrediction
@@ -101,7 +102,7 @@ async function resolveSuggestion(s: Suggestion): Promise<Result> {
 }
 
 // 가까운 역 2곳. 도보 시간은 직선 거리로 어림한 값이다.
-async function nearestStations(lat: number, lng: number): Promise<Station[]> {
+async function nearestStations(lat: number, lng: number, region: string): Promise<Station[]> {
   const { Place, SearchNearbyRankPreference } = (await google.maps.importLibrary('places')) as google.maps.PlacesLibrary
   const { places } = await Place.searchNearby({
     fields: ['displayName', 'location'],
@@ -110,7 +111,7 @@ async function nearestStations(lat: number, lng: number): Promise<Station[]> {
     rankPreference: SearchNearbyRankPreference.DISTANCE,
     maxResultCount: 8,
     language: 'ko',
-    region: 'jp',
+    region,
   })
   const out: Station[] = []
   for (const p of places) {
@@ -126,7 +127,9 @@ async function nearestStations(lat: number, lng: number): Promise<Station[]> {
 
 // 장소 추가: 검색 → 고르면 좌표와 가까운 역을 받아 이 일차 맨 끝에 넣는다.
 // 하나 넣어도 창을 닫지 않고 입력칸을 비워, 이어서 계속 넣을 수 있다(순서는 다 넣은 뒤 편집 모드에서 바꾼다).
-export function AddPlaceDialog({ tripId, day, existing, onClose }: Props) {
+export function AddPlaceDialog({ tripId, day, existing, country, onClose }: Props) {
+  const preset = resolveCountryPreset(country)
+  const center = preset.center ?? DEFAULT_CENTER
   const [text, setText] = useState('')
   const [results, setResults] = useState<Result[] | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -153,7 +156,7 @@ export function AddPlaceDialog({ tripId, day, existing, onClose }: Props) {
         await loadMaps()
         const { AutocompleteSessionToken } = (await google.maps.importLibrary('places')) as google.maps.PlacesLibrary
         token.current ??= new AutocompleteSessionToken()
-        const found = await suggest(q, token.current)
+        const found = await suggest(q, token.current, preset.region, center)
         if (mine === seq.current) setSuggestions(found)
       } catch {
         if (mine === seq.current) setSuggestions([]) // 후보가 안 떠도 검색 버튼은 쓸 수 있다
@@ -180,7 +183,7 @@ export function AddPlaceDialog({ tripId, day, existing, onClose }: Props) {
     setBusy('search')
     setError(null)
     try {
-      setResults(await searchPlaces(text.trim()))
+      setResults(await searchPlaces(text.trim(), preset.region, center))
     } catch (e) {
       setError(e instanceof Error ? e.message : '검색하지 못했어요.')
     } finally {
@@ -191,7 +194,7 @@ export function AddPlaceDialog({ tripId, day, existing, onClose }: Props) {
   async function pick(r: Result) {
     setBusy(r.id)
     try {
-      const stations = await nearestStations(r.lat, r.lng).catch(() => [] as Station[])
+      const stations = await nearestStations(r.lat, r.lng, preset.region).catch(() => [] as Station[])
       addPlace(
         tripId,
         day,
@@ -255,7 +258,7 @@ export function AddPlaceDialog({ tripId, day, existing, onClose }: Props) {
               setText(e.target.value)
               setResults(null)
             }}
-            placeholder="장소나 가게 이름 (예: 이치란 시부야)"
+            placeholder="장소나 가게 이름 검색"
             className="min-w-0 flex-1 rounded-xl bg-card px-3.5 py-2.5 text-sm ring-1 ring-line outline-none focus:ring-2 focus:ring-brand"
           />
           <button type="submit" aria-label="검색" className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand text-white active:scale-95">

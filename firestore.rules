@@ -1,22 +1,124 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 일정 ID 를 아는 사람(앱을 쓰는 모두)이 읽고 고칠 수 있다. trips 전체 목록은 막는다.
-    match /trips/{tripId} {
-      allow get: if true;
-      allow create, update: if request.resource.data.keys().hasOnly(['days', 'createdAt'])
-                            && request.resource.data.days is list
-                            && request.resource.data.days.size() <= 31;
-      allow list, delete: if false;
+    function isSignedIn() {
+      return request.auth != null;
+    }
 
+    function tripAfter(tripId) {
+      return getAfter(/databases/$(database)/documents/trips/$(tripId)).data;
+    }
+
+    function tripData(tripId) {
+      return get(/databases/$(database)/documents/trips/$(tripId)).data;
+    }
+
+    function isTripMember(data) {
+      return isSignedIn() && (data.ownerId == request.auth.uid || request.auth.uid in data.memberIds);
+    }
+
+    function isTripEditor(data) {
+      return isSignedIn() && (
+        data.ownerId == request.auth.uid ||
+        (request.auth.uid in data.members && data.members[request.auth.uid].role == 'editor')
+      );
+    }
+
+    // 사용자 프로필: 본인 문서만 읽고 쓸 수 있다.
+    match /users/{uid} {
+      allow get, create, update: if isSignedIn() && request.auth.uid == uid;
+      allow list, delete: if false;
+    }
+
+    // 여행 일정 초대 링크: 토큰을 아는 로그인 사용자는 단건 조회 가능, 생성·목록·수정·삭제는 소유자만.
+    match /tripInvites/{token} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn()
+                    && request.resource.data.ownerId == request.auth.uid
+                    && request.resource.data.tripId is string
+                    && request.resource.data.role in ['viewer', 'editor']
+                    && request.resource.data.active == true
+                    && tripData(request.resource.data.tripId).ownerId == request.auth.uid;
+      allow update, delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // 여행 일정 문서: 소유자·멤버만 읽고 목록을 조회할 수 있다.
+    match /trips/{tripId} {
+      allow get, list: if isTripMember(resource.data);
+
+      allow create: if isSignedIn()
+                    && request.resource.data.ownerId == request.auth.uid
+                    && request.auth.uid in request.resource.data.memberIds
+                    && request.resource.data.title is string
+                    && request.resource.data.title.size() > 0
+                    && request.resource.data.title.size() <= 100
+                    && request.resource.data.country is string
+                    && request.resource.data.country.size() > 0
+                    && request.resource.data.country.size() <= 80
+                    && request.resource.data.dayCount is number
+                    && request.resource.data.dayCount >= 1
+                    && request.resource.data.dayCount <= 31
+                    && request.resource.data.usePlanB is bool
+                    && request.resource.data.days is list
+                    && request.resource.data.days.size() <= 31;
+
+      allow update: if (
+                      // 소유자: ownerId 는 바꿀 수 없고 나머지 수정 가능
+                      isSignedIn()
+                      && resource.data.ownerId == request.auth.uid
+                      && request.resource.data.ownerId == resource.data.ownerId
+                      && request.resource.data.days is list
+                      && request.resource.data.days.size() <= 31
+                    ) || (
+                      // 편집자: 일차 메타데이터(days)와 updatedAt 만 수정 가능
+                      isTripEditor(resource.data)
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['days', 'updatedAt'])
+                      && request.resource.data.days is list
+                      && request.resource.data.days.size() <= 31
+                    ) || (
+                      // 초대 링크 수락: 유효한 토큰이 있을 때 본인만 해당 권한으로 합류
+                      isSignedIn()
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'members', 'joinToken', 'updatedAt'])
+                      && request.resource.data.joinToken is string
+                      && exists(/databases/$(database)/documents/tripInvites/$(request.resource.data.joinToken))
+                      && get(/databases/$(database)/documents/tripInvites/$(request.resource.data.joinToken)).data.active == true
+                      && get(/databases/$(database)/documents/tripInvites/$(request.resource.data.joinToken)).data.tripId == tripId
+                      && request.resource.data.memberIds.hasAll(resource.data.memberIds)
+                      && request.resource.data.memberIds.toSet().difference(resource.data.memberIds.toSet()).hasOnly([request.auth.uid])
+                      && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid])
+                      && request.resource.data.members[request.auth.uid].role == get(/databases/$(database)/documents/tripInvites/$(request.resource.data.joinToken)).data.role
+                    ) || (
+                      // 공유받은 멤버 스스로 나가기: 본인 uid 만 제거 가능
+                      isSignedIn()
+                      && resource.data.ownerId != request.auth.uid
+                      && request.auth.uid in resource.data.memberIds
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'members', 'updatedAt'])
+                      && resource.data.memberIds.toSet().difference(request.resource.data.memberIds.toSet()).hasOnly([request.auth.uid])
+                      && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid])
+                      && !(request.auth.uid in request.resource.data.members)
+                    );
+
+      allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      // 일정 속 장소: 소유자·멤버는 읽기, 소유자·편집자만 생성·수정·삭제
       match /places/{placeId} {
-        allow read, delete: if true;
-        allow create, update: if request.resource.data.name is string
-                              && request.resource.data.name.size() <= 200
-                              && request.resource.data.lat is number
-                              && request.resource.data.lng is number
-                              && request.resource.data.day is number
-                              && request.resource.data.order is number;
+        allow read: if isTripMember(tripData(tripId));
+        allow create: if isTripEditor(tripAfter(tripId))
+                      && request.resource.data.name is string
+                      && request.resource.data.name.size() <= 200
+                      && request.resource.data.lat is number
+                      && request.resource.data.lng is number
+                      && request.resource.data.day is number
+                      && request.resource.data.order is number;
+        allow update: if isTripEditor(tripData(tripId))
+                      && request.resource.data.name is string
+                      && request.resource.data.name.size() <= 200
+                      && request.resource.data.lat is number
+                      && request.resource.data.lng is number
+                      && request.resource.data.day is number
+                      && request.resource.data.order is number;
+        allow delete: if isTripEditor(tripData(tripId));
       }
     }
   }

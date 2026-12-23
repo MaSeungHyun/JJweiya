@@ -1,33 +1,29 @@
 import {
-  collection,
-  deleteDoc,
   arrayRemove,
   arrayUnion,
+  collection,
+  deleteDoc,
   deleteField,
   doc,
-  getDocFromServer,
   onSnapshot,
   setDoc,
   updateDoc,
-  writeBatch,
-  type Firestore,
 } from 'firebase/firestore'
 import { useEffect, useMemo, useState } from 'react'
+import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage'
 import type { Place, UserPhoto } from '../data'
 import { seedDays } from '../seed'
 import { stations as seedStations } from '../stations'
-import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage'
-import { db, firebaseEnabled, storage } from './firebase'
+import { db, storage } from './firebase'
+import { buildDays, getTripRole, loadLocalTrips, LOCAL_TOKYO_ID, subscribeLocalTrips, type DayMeta, type TripDoc, type TripRole } from './trips'
 
 /** 일정 한 건의 Firestore 문서. 순서는 order(소수 가능) 로 정한다. */
 export type PlaceDoc = Omit<Place, 'id'> & { day: number; order: number }
 export type LivePlace = Place & { day: number; order: number }
-type DayMeta = { day: number; title: string }
 export type LiveDay = DayMeta & { places: LivePlace[] }
 
 const STEP = 1000
 
-const seedMeta = (): DayMeta[] => seedDays.map(({ day, title }) => ({ day, title }))
 const seedPlaces = (): LivePlace[] =>
   seedDays.flatMap((d) =>
     d.places.map((p, i) => ({ ...p, stations: seedStations[p.id], day: d.day, order: (i + 1) * STEP })),
@@ -38,87 +34,102 @@ function clean<T extends object>(o: T): T {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T
 }
 
-// ── 모든 기기가 하나의 일정을 함께 본다 ────────────────────────────────
-// VITE_TRIP_ID 로 바꿀 수 있다. 같은 값을 쓰는 기기끼리 실시간으로 동기화된다.
-const TRIP_ID = (import.meta.env.VITE_TRIP_ID as string | undefined) || 'jj-tokyo'
-
-export function resolveTrip(): { tripId: string } {
-  return { tripId: firebaseEnabled ? TRIP_ID : 'local' }
-}
-
-export function shareUrl() {
-  const url = new URL(location.href)
-  url.search = ''
+export function tripUrl(tripId: string) {
+  const url = new URL(window.location.origin)
+  url.searchParams.set('trip', tripId)
   return url.toString()
 }
 
 // ── 읽기: 실시간 구독 ──────────────────────────────────────────────────
 export type TripState =
-  | { status: 'local'; days: LiveDay[] }
-  | { status: 'loading'; days: LiveDay[] }
-  | { status: 'missing'; days: LiveDay[] }
-  | { status: 'ready'; days: LiveDay[] }
+  | { status: 'local'; trip: TripDoc | null; role: TripRole; days: LiveDay[] }
+  | { status: 'loading'; trip: TripDoc | null; role: TripRole; days: LiveDay[] }
+  | { status: 'missing'; trip: TripDoc | null; role: TripRole; days: LiveDay[] }
+  | { status: 'ready'; trip: TripDoc; role: TripRole; days: LiveDay[] }
 
 /** 별표(Plan B) 탭: 일차가 아닌 "시간이 빌 때 근처에서 할 만한 곳" 모음. day 가 0 인 장소다. */
 export const PLAN_B_DAY = 0
 
-function group(meta: DayMeta[], places: LivePlace[]): LiveDay[] {
-  return [...meta.filter((m) => m.day !== PLAN_B_DAY).sort((a, b) => a.day - b.day), { day: PLAN_B_DAY, title: '내 주변 Plan B' }].map(
-    (m) => ({ ...m, places: places.filter((p) => p.day === m.day).sort((a, b) => a.order - b.order) }),
-  )
+function group(trip: Pick<TripDoc, 'dayCount' | 'days' | 'usePlanB'>, places: LivePlace[]): LiveDay[] {
+  const count = trip.dayCount || trip.days.filter((d) => d.day >= 1).length || 1
+  const baseDays = buildDays(count, trip.days)
+  const list: DayMeta[] = trip.usePlanB ? [...baseDays, { day: PLAN_B_DAY, title: '내 주변 Plan B' }] : baseDays
+  return list.map((m) => ({
+    ...m,
+    places: places.filter((p) => p.day === m.day).sort((a, b) => a.order - b.order),
+  }))
 }
 
 /** 탭·선택창에 보일 일차 이름 */
 export const dayLabel = (day: number) => (day === PLAN_B_DAY ? '★ Plan B' : `${day}일차`)
 
-export function useTrip(tripId: string): TripState {
-  const [meta, setMeta] = useState<DayMeta[] | null | undefined>(undefined) // undefined: 불러오는 중, null: 없음
+export function useTrip(tripId: string, uid: string | null): TripState {
+  const [tripDoc, setTripDoc] = useState<TripDoc | null | undefined>(undefined)
   const [places, setPlaces] = useState<LivePlace[] | null>(null)
+  const [localVersion, setLocalVersion] = useState(0)
 
   useEffect(() => {
-    if (!db) return
-    let unsubs: Array<() => void> = []
-    let cancelled = false
-    ;(async () => {
-      // 일정이 아직 없을 때만 기본 일정으로 채운다. 이미 있으면 건드리지 않는다.
-      const existing = await getDocFromServer(doc(db, 'trips', tripId)).catch(() => null)
-      if (existing && !existing.exists()) await seedTrip(db, tripId)
-      if (cancelled) return
-      unsubs = [
-        onSnapshot(doc(db, 'trips', tripId), (snap) => {
-          // 캐시에만 없는 경우(오프라인)는 "없음"으로 단정하지 않는다.
-          if (snap.exists()) setMeta((snap.data().days as DayMeta[]) ?? [])
-          else if (!snap.metadata.fromCache) setMeta(null)
-        }),
-        onSnapshot(collection(db, 'trips', tripId, 'places'), (snap) =>
-          setPlaces(snap.docs.map((d) => ({ id: d.id, ...(d.data() as PlaceDoc) }))),
-        ),
-      ]
-    })().catch((e) => console.error('일정을 불러오지 못했어요', e))
+    if (!db) {
+      const sync = () => {
+        const found = loadLocalTrips().find((t) => t.id === tripId) ?? null
+        setTripDoc(found)
+        setPlaces(found?.id === LOCAL_TOKYO_ID ? seedPlaces() : [])
+        setLocalVersion((v) => v + 1)
+      }
+      sync()
+      return subscribeLocalTrips(sync)
+    }
+
+    setTripDoc(undefined)
+    setPlaces(null)
+    const unsubs = [
+      onSnapshot(
+        doc(db, 'trips', tripId),
+        (snap) => {
+          if (snap.exists()) setTripDoc({ id: snap.id, ...(snap.data() as Omit<TripDoc, 'id'>) })
+          else if (!snap.metadata.fromCache) setTripDoc(null)
+        },
+        (err) => {
+          console.error('일정을 불러오지 못했어요', err)
+          setTripDoc(null)
+        },
+      ),
+      onSnapshot(
+        collection(db, 'trips', tripId, 'places'),
+        (snap) => setPlaces(snap.docs.map((d) => ({ id: d.id, ...(d.data() as PlaceDoc) }))),
+        (err) => {
+          console.error('장소를 불러오지 못했어요', err)
+          setPlaces([])
+        },
+      ),
+    ]
     return () => {
-      cancelled = true
       unsubs.forEach((u) => u())
     }
   }, [tripId])
 
+
   return useMemo<TripState>(() => {
-    if (!db) return { status: 'local', days: group(seedMeta(), seedPlaces()) }
-    if (meta === null) return { status: 'missing', days: [] }
-    if (meta === undefined || places === null) return { status: 'loading', days: [] }
-    return { status: 'ready', days: group(meta, places) }
-  }, [meta, places])
+    if (!db) {
+      const localTrip = loadLocalTrips().find((t) => t.id === tripId) ?? null
+      if (!localTrip) return { status: 'missing', trip: null, role: 'viewer', days: [] }
+      const localPlaces = localTrip.id === LOCAL_TOKYO_ID ? seedPlaces() : []
+      return { status: 'local', trip: localTrip, role: 'owner', days: group(localTrip, localPlaces) }
+    }
+    if (tripDoc === null) return { status: 'missing', trip: null, role: 'viewer', days: [] }
+    if (tripDoc === undefined || places === null) return { status: 'loading', trip: null, role: 'viewer', days: [] }
+    return {
+      status: 'ready',
+      trip: tripDoc,
+      role: getTripRole(tripDoc, uid),
+      days: group(tripDoc, places),
+    }
+  }, [tripId, tripDoc, places, uid, localVersion])
 }
 
 // ── 쓰기 ───────────────────────────────────────────────────────────────
 // 오프라인에서도 막히지 않게 await 하지 않는다. 서버 반영은 연결이 되면 알아서 된다.
 const fire = (p: Promise<unknown>) => p.catch((e) => console.error('저장하지 못했어요', e))
-
-async function seedTrip(d: Firestore, tripId: string) {
-  const batch = writeBatch(d)
-  batch.set(doc(d, 'trips', tripId), { days: seedMeta(), createdAt: Date.now() })
-  for (const { id, ...rest } of seedPlaces()) batch.set(doc(d, 'trips', tripId, 'places', id), clean(rest))
-  await batch.commit()
-}
 
 export function addPlace(
   tripId: string,
@@ -130,8 +141,8 @@ export function addPlace(
 ) {
   if (!db) return
   const order = (Math.max(0, ...after.map((p) => p.order)) || 0) + STEP * (nth + 1)
-  const ref = doc(collection(db, 'trips', tripId, 'places'))
-  fire(setDoc(ref, clean({ ...place, day, order })))
+  const placeRef = doc(collection(db, 'trips', tripId, 'places'))
+  fire(setDoc(placeRef, clean({ ...place, day, order })))
 }
 
 export type PlacePatch = Partial<Omit<PlaceDoc, 'transit' | 'note' | 'memo' | 'rating' | 'ratingCount'>> & {
@@ -179,10 +190,6 @@ const THUMB_SIDE = 320 // 갤러리 칸용 작은 사진: 짧은 변(기본 사�
 const BIG_QUALITY = [0.78, 0.8] as const
 const THUMB_QUALITY = [0.65, 0.7] as const
 
-/**
- * 원본(수 MB)을 줄여 WebP 로 바꾼다. 늘리지는 않는다.
- * long 이면 긴 변을, short 이면 짧은 변을 그 길이로 맞춘다.
- */
 async function shrink(
   bmp: ImageBitmap,
   size: { long: number } | { short: number },
@@ -195,7 +202,6 @@ async function shrink(
   const ctx = canvas.getContext('2d')!
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height)
-  // WebP 를 못 만드는 브라우저(아이폰 사파리)에서 먼저 시도했다 버리면 큰 PNG 를 한 번 더 만들어 느려지므로, 미리 알아 둔다.
   const [type, quality] = supportsWebp() ? (['image/webp', webpQ] as const) : (['image/jpeg', jpegQ] as const)
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality))
   if (!blob) throw new Error('사진을 변환하지 못했어요.')
@@ -221,10 +227,9 @@ async function putPhoto(tripId: string, placeId: string, blob: Blob, suffix = ''
   return { src: await getDownloadURL(fileRef), path }
 }
 
-/** 올리기 전 준비: 큰 사진(긴 변 1600px)과 갤러리 칸용 작은 사진(짧은 변 320px)을 만든다. 작은 사진은 올리는 동안 미리보기로 쓴다. */
+/** 올리기 전 준비: 큰 사진(긴 변 1600px)과 갤러리 칸용 작은 사진(짧은 변 320px)을 만든다. */
 export async function preparePhoto(file: File) {
   try {
-    // 원본은 한 번만 디코딩해 두 크기를 모두 만든다(수 MB 사진을 두 번 풀지 않는다).
     const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
     try {
       const [big, small] = await Promise.all([
@@ -240,7 +245,7 @@ export async function preparePhoto(file: File) {
   }
 }
 
-/** 준비한 사진 두 장을 Storage 에 함께 올리고, 장소 문서의 userPhotos 에 붙인다. 연결이 있어야 한다. */
+/** 준비한 사진 두 장을 Storage 에 함께 올리고, 장소 문서의 userPhotos 에 붙인다. */
 export async function uploadPreparedPhoto(tripId: string, placeId: string, prepared: { big: Blob; small: Blob }) {
   if (!db) throw new Error('사진 저장소가 설정되지 않았어요.')
   const [big, small] = await Promise.all([
@@ -258,7 +263,7 @@ export function hidePhoto(tripId: string, placeId: string, src: string) {
   fire(updateDoc(doc(db, 'trips', tripId, 'places', placeId), { hiddenPhotos: arrayUnion(src) }))
 }
 
-/** 앱에서 올린 사진을 목록에서 빼고 Storage 파일도 지운다. 파일 삭제가 막혀 있어도 목록에서는 사라진다. */
+/** 앱에서 올린 사진을 목록에서 빼고 Storage 파일도 지운다. */
 export function removeUserPhoto(tripId: string, placeId: string, photo: UserPhoto) {
   if (!db) return
   fire(updateDoc(doc(db, 'trips', tripId, 'places', placeId), { userPhotos: arrayRemove(photo) }))

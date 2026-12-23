@@ -10,6 +10,15 @@
   --line: #e7e5e4;
   --brand: #e60033;
   --brand-soft: #fde8ec;
+  --kakao: #fee500;
+  --kakao-foreground: #191919;
+  --google: #ffffff;
+  --google-foreground: #1f1f1f;
+  --google-line: #dadce0;
+  --google-blue: #4285f4;
+  --google-green: #34a853;
+  --google-yellow: #fbbc05;
+  --google-red: #ea4335;
   color-scheme: light;
 }
 
@@ -22,6 +31,9 @@
   --line: #2a2a2e;
   --brand: #ff3d5c;
   --brand-soft: #3a1119;
+  --google: #131314;
+  --google-foreground: #e3e3e3;
+  --google-line: #8e918f;
   color-scheme: dark;
 }
 
@@ -35,6 +47,15 @@
   --color-line: var(--line);
   --color-brand: var(--brand);
   --color-brand-soft: var(--brand-soft);
+  --color-kakao: var(--kakao);
+  --color-kakao-foreground: var(--kakao-foreground);
+  --color-google: var(--google);
+  --color-google-foreground: var(--google-foreground);
+  --color-google-line: var(--google-line);
+  --color-google-blue: var(--google-blue);
+  --color-google-green: var(--google-green);
+  --color-google-yellow: var(--google-yellow);
+  --color-google-red: var(--google-red);
 }
 
 /* safe area 값. 일반 웹(사파리 탭 등)에서는 브라우저가 알아서 툴바를 피하므로 0 이고,
