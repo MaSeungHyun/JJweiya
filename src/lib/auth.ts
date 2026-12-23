@@ -121,7 +121,18 @@ export function hasKakaoCallbackInUrl(): boolean {
   return (url.searchParams.get('kakao_auth') === '1' || isCallbackPath) && (url.searchParams.has('code') || url.searchParams.has('error'))
 }
 
-export async function completeKakaoCallbackIfPresent(): Promise<{ profile: UserProfile | null; error: string | null }> {
+let pendingKakaoCallback: Promise<{ profile: UserProfile | null; error: string | null }> | null = null
+
+export function completeKakaoCallbackIfPresent(): Promise<{ profile: UserProfile | null; error: string | null }> {
+  if (pendingKakaoCallback) return pendingKakaoCallback
+  if (!hasKakaoCallbackInUrl()) return Promise.resolve({ profile: null, error: null })
+  pendingKakaoCallback = runKakaoCallback().finally(() => {
+    pendingKakaoCallback = null
+  })
+  return pendingKakaoCallback
+}
+
+async function runKakaoCallback(): Promise<{ profile: UserProfile | null; error: string | null }> {
   if (!hasKakaoCallbackInUrl()) return { profile: null, error: null }
   if (!auth) return { profile: null, error: 'Firebase Auth 가 설정되지 않았어요.' }
 
@@ -166,7 +177,13 @@ export async function completeKakaoCallbackIfPresent(): Promise<{ profile: UserP
       error?: string
     }
     if (!res.ok || !data.customToken) {
-      return { profile: null, error: data.error || '카카오 로그인 서버 처리에 실패했어요.' }
+      if (res.status === 404 && window.location.hostname === 'localhost') {
+        return {
+          profile: null,
+          error: '로컬 Vite 서버에서는 /api/auth/kakao API가 실행되지 않아요. 카카오 로그인은 Vercel 배포 주소나 vercel dev에서 테스트해 주세요.',
+        }
+      }
+      return { profile: null, error: data.error || `카카오 로그인 서버 처리에 실패했어요. (HTTP ${res.status})` }
     }
     const cred = await signInWithCustomToken(auth, data.customToken)
     const profile = toUserProfile(cred.user, { ...data.profile, provider: 'kakao' })
