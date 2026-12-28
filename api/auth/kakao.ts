@@ -1,5 +1,5 @@
+import { createSign } from 'node:crypto'
 import { cert, getApp, getApps, initializeApp } from 'firebase-admin/app'
-import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
 
 type Req = {
@@ -36,18 +36,45 @@ type KakaoUserResponse = {
   }
 }
 
-function getAdminApp() {
-  if (getApps().length > 0) return getApp()
+type ServiceAccount = { projectId: string; clientEmail: string; privateKey: string }
+
+function getServiceAccount(): ServiceAccount {
   const projectId = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL
   const rawKey = process.env.FIREBASE_PRIVATE_KEY
   if (!projectId || !clientEmail || !rawKey) {
     throw new Error('Firebase Admin 환경변수(FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY)가 설정되지 않았어요.')
   }
-  const privateKey = rawKey.replace(/\\n/g, '\n')
-  return initializeApp({
-    credential: cert({ projectId, clientEmail, privateKey }),
-  })
+  return { projectId, clientEmail, privateKey: rawKey.replace(/\\n/g, '\n') }
+}
+
+function getAdminApp(account: ServiceAccount) {
+  if (getApps().length > 0) return getApp()
+  return initializeApp({ credential: cert(account) })
+}
+
+const CUSTOM_TOKEN_AUDIENCE =
+  'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit'
+
+// Firebase 커스텀 토큰(서비스 계정 키로 서명한 RS256 JWT)을 직접 만든다.
+// firebase-admin/auth 는 ESM 전용 jose 를 require() 하는 jwks-rsa 를 끌어와 Vercel 함수 런타임에서 로드되지 않는다.
+function createCustomToken(account: ServiceAccount, uid: string, claims: Record<string, unknown>): string {
+  const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url')
+  const iat = Math.floor(Date.now() / 1000)
+  const unsigned = [
+    encode({ alg: 'RS256', typ: 'JWT' }),
+    encode({
+      aud: CUSTOM_TOKEN_AUDIENCE,
+      iat,
+      exp: iat + 3600,
+      iss: account.clientEmail,
+      sub: account.clientEmail,
+      uid,
+      claims,
+    }),
+  ].join('.')
+  const signature = createSign('RSA-SHA256').update(unsigned).sign(account.privateKey, 'base64url')
+  return `${unsigned}.${signature}`
 }
 
 function parseBody(body: unknown): { code?: string; redirectUri?: string } {
@@ -131,13 +158,13 @@ export default async function handler(req: Req, res: Res) {
       null
     const updatedAt = Date.now()
 
-    const adminApp = getAdminApp()
-    const customToken = await getAuth(adminApp).createCustomToken(uid, { provider: 'kakao' })
+    const account = getServiceAccount()
+    const customToken = createCustomToken(account, uid, { provider: 'kakao' })
 
     // 프로필 저장은 실패해도 로그인 토큰 발급은 정상 진행
     const profile = { uid, displayName, email, photoURL, provider: 'kakao' as const, updatedAt }
     try {
-      await getFirestore(adminApp).collection('users').doc(uid).set(profile, { merge: true })
+      await getFirestore(getAdminApp(account)).collection('users').doc(uid).set(profile, { merge: true })
     } catch (e) {
       console.warn('Firestore 프로필 저장 실패(무시):', e)
     }
