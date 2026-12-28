@@ -1,14 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <defs>
-    <clipPath id="sq"><rect width="512" height="512" rx="116"/></clipPath>
-  </defs>
-  <g clip-path="url(#sq)">
-    <rect width="512" height="512" fill="#09090b"/>
-    <rect x="16" y="16" width="233" height="480" rx="22" fill="#e60033"/>
-    <path d="M10 96 H114 A18 18 0 0 1 132 114 V268 A18 18 0 0 1 114 286 H10 Z" fill="#09090b"/>
-    <rect x="122" y="276" width="10" height="154" rx="5" fill="#09090b"/>
-    <rect x="263" y="16" width="233" height="480" rx="22" fill="#e60033"/>
-    <path d="M257 96 H361 A18 18 0 0 1 379 114 V268 A18 18 0 0 1 361 286 H257 Z" fill="#09090b"/>
-    <rect x="369" y="276" width="10" height="154" rx="5" fill="#09090b"/>
-  </g>
+  <defs><clipPath id="sq"><rect width="512" height="512" rx="116"/></clipPath></defs>
+  <g clip-path="url(#sq)"><rect width="512" height="512" fill="#e60033"/>
+  <g transform="translate(256 256) scale(1) translate(-256 -256)">
+  <rect x="249" y="-300" width="14" height="1112" fill="#09090b"/>
+  <path d="M-300 96 H114 A18 18 0 0 1 132 114 V268 A18 18 0 0 1 114 286 H-300 Z" fill="#09090b"/>
+  <rect x="122" y="276" width="10" height="154" rx="5" fill="#09090b"/>
+  <path d="M257 96 H361 A18 18 0 0 1 379 114 V268 A18 18 0 0 1 361 286 H257 Z" fill="#09090b"/>
+  <rect x="369" y="276" width="10" height="154" rx="5" fill="#09090b"/>
+  </g></g>
 </svg>

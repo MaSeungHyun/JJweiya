@@ -330,6 +330,20 @@ body {
   }
 }
 
+/* 날짜 입력칸: iOS 사파리는 기본 모양일 때 칸 너비를 무시하고 넘치거나, 값이 비면 높이가 줄어든다.
+   기본 모양을 끄고 높이를 고정하며, 날짜 글자는 왼쪽에 붙인다(안드로이드 크롬의 달력 아이콘은 그대로 남는다). */
+.date-field {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-height: 2.75rem;
+}
+.date-field::-webkit-date-and-time-value {
+  min-height: 1.5em;
+  margin: 0;
+  text-align: left;
+}
+
 .no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;

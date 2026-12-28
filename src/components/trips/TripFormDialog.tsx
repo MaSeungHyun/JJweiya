@@ -32,7 +32,8 @@ function initialCountry(initial?: TripDoc | null): CountrySelection | null {
   return initial.country?.trim() ? { country: initial.country.trim() } : null
 }
 
-// 여행 만들기·수정: 1단계 기본 정보(이름·날짜·일수·Plan B) → 2단계 나라 선택.
+// 여행 만들기·수정: 1단계 기본 정보(이름·일수·Plan B) → 2단계 나라 선택.
+// 만들 때는 이름과 일수만 고르고, 실제 여행 날짜는 만든 뒤 '여행 정보 수정'에서 정한다.
 export function TripFormDialog({ initial, onSubmit, onClose }: Props) {
   const isEdit = Boolean(initial)
   const [step, setStep] = useState<Step>(1)
@@ -122,7 +123,9 @@ export function TripFormDialog({ initial, onSubmit, onClose }: Props) {
             <DialogTitle className="text-lg font-bold">{isEdit ? '여행 정보 수정' : '새 여행 만들기'}</DialogTitle>
             <DialogDescription className="mt-1 text-xs text-muted">
               {step === 1
-                ? '여행 이름과 날짜, 일정 일수를 정해 주세요.'
+                ? isEdit
+                  ? '여행 이름과 일정 일수, 실제 여행 날짜를 정해 주세요.'
+                  : '여행 이름과 일정 일수만 먼저 정해 주세요. 날짜는 만든 뒤에 정할 수 있어요.'
                 : '여행할 나라를 고르면 장소를 검색할 때 그 나라 안에서만 찾아요.'}
             </DialogDescription>
 
@@ -180,26 +183,6 @@ export function TripFormDialog({ initial, onSubmit, onClose }: Props) {
                 </div>
 
                 <div>
-                  <Label>여행 날짜 (선택)</Label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Input
-                      type="date"
-                      aria-label="출발일"
-                      value={startDate}
-                      onChange={(e) => handleDateChange(e.target.value, endDate)}
-                    />
-                    <Input
-                      type="date"
-                      aria-label="종료일"
-                      value={endDate}
-                      min={startDate || undefined}
-                      onChange={(e) => handleDateChange(startDate, e.target.value)}
-                    />
-                  </div>
-                  <p className="mt-1.5 text-xs text-muted">날짜를 고르면 아래 여행 일수가 자동으로 맞춰져요.</p>
-                </div>
-
-                <div>
                   <div className="mb-1.5 flex items-center justify-between">
                     <Label className="mb-0">여행 일자</Label>
                     <span className="text-xs font-bold text-brand">{dayCount}일 일정</span>
@@ -248,6 +231,52 @@ export function TripFormDialog({ initial, onSubmit, onClose }: Props) {
                     </p>
                   )}
                 </div>
+
+                {isEdit && (
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <Label className="mb-0">실제 여행 날짜 (선택)</Label>
+                      {(startDate || endDate) && (
+                        <button
+                          type="button"
+                          onClick={() => handleDateChange('', '')}
+                          className="text-xs font-semibold text-muted underline underline-offset-2"
+                        >
+                          날짜 지우기
+                        </button>
+                      )}
+                    </div>
+                    {/* 두 칸으로 나누면 아이폰·갤럭시에서 날짜 글자가 잘려서, 한 줄에 하나씩 둔다. */}
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-3">
+                        <label htmlFor="trip-start-date" className="w-12 shrink-0 text-xs font-semibold text-muted">
+                          출발일
+                        </label>
+                        <Input
+                          id="trip-start-date"
+                          type="date"
+                          value={startDate}
+                          onChange={(e) => handleDateChange(e.target.value, endDate)}
+                          className="date-field min-w-0 flex-1"
+                        />
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <label htmlFor="trip-end-date" className="w-12 shrink-0 text-xs font-semibold text-muted">
+                          종료일
+                        </label>
+                        <Input
+                          id="trip-end-date"
+                          type="date"
+                          value={endDate}
+                          min={startDate || undefined}
+                          onChange={(e) => handleDateChange(startDate, e.target.value)}
+                          className="date-field min-w-0 flex-1"
+                        />
+                      </div>
+                    </div>
+                    <p className="mt-1.5 text-xs text-muted">출발일과 종료일을 모두 고르면 여행 일수가 자동으로 맞춰져요.</p>
+                  </div>
+                )}
 
                 <Checkbox
                   id="trip-plan-b"
