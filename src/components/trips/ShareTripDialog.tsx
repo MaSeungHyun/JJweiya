@@ -14,6 +14,7 @@ import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
 import { Card } from '../ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog'
+import { inferAuthProvider, UserAvatar } from '../ui/user-avatar'
 
 type Props = {
   trip: TripDoc
@@ -173,13 +174,13 @@ export function ShareTripDialog({ trip, onClose, onToast }: Props) {
                 const isOwnerRow = uid === trip.ownerId || m.role === 'owner'
                 return (
                   <li key={uid} className="flex items-center gap-3 rounded-2xl bg-card p-3 ring-1 ring-line">
-                    {m.photoURL ? (
-                      <img src={m.photoURL} alt="" className="size-9 shrink-0 rounded-full object-cover ring-1 ring-line" />
-                    ) : (
-                      <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">
-                        <Icon name="user" className="size-4" />
-                      </div>
-                    )}
+                    <UserAvatar
+                      photoURL={m.photoURL}
+                      name={m.displayName || '여행자'}
+                      provider={inferAuthProvider(uid)}
+                      size="sm"
+                      surface="card"
+                    />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">{m.displayName || '여행자'}</p>
                       {m.email && <p className="truncate text-xs text-muted">{m.email}</p>}

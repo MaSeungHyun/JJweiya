@@ -1,9 +1,23 @@
-import { useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { cn } from '../../lib/utils'
 import { usePinViewport } from '../../lib/viewport'
 import { useAuthStore } from '../../stores/useAuthStore'
+import { BrandMark } from '../BrandMark'
 import { Icon } from '../Icon'
 import { Button } from '../ui/button'
 import { Card } from '../ui/card'
+
+// 인트로(스플래시) 동안 로고를 유지하는 시간. 이 시간이 지나고 로그인 상태 확인도 끝나야 다음 단계로 넘어간다.
+const INTRO_HOLD_MS = 1800
+// 로고가 위로 올라가며 작아지고 로그인 버튼이 나타나는 시간 (버튼은 delay-150 만큼 늦게 시작).
+const SETTLE_MS = 900
+// 이미 로그인된 경우 인트로 화면이 사라지는 시간.
+const LEAVE_MS = 400
+
+const SUN_IN = 'sun-in 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both'
+const RISE_IN = 'rise-in 600ms ease-out 500ms both'
+
+type IntroPhase = 'hold' | 'settle' | 'leave' | 'done'
 
 function GoogleMark() {
   return (
@@ -36,24 +50,147 @@ function KakaoMark() {
   )
 }
 
-export function AuthScreen({ hasPendingInvite }: { hasPendingInvite: boolean }) {
+interface AuthScreenProps {
+  hasPendingInvite: boolean
+  /** 앱을 켠 직후 스플래시 대신 이 화면이 인트로(가운데 큰 로고)로 시작한다. */
+  intro?: boolean
+  /** 아직 로그인 상태를 확인하는 중이면 인트로 로고를 그대로 유지한다. */
+  pending?: boolean
+  /** 인트로 도중 이미 로그인된 것으로 확인되면 로그인 버튼을 보이지 않고 화면째 사라진다. */
+  signedIn?: boolean
+  onIntroDone?: () => void
+}
+
+export function AuthScreen({
+  hasPendingInvite,
+  intro = false,
+  pending = false,
+  signedIn = false,
+  onIntroDone,
+}: AuthScreenProps) {
   const shellRef = useRef<HTMLElement>(null)
+  const logoRef = useRef<HTMLDivElement>(null)
   usePinViewport(shellRef)
   const { busy, error, loginGoogle, loginKakao, clearError } = useAuthStore()
+
+  const animateIn = useRef(intro).current
+  const [phase, setPhase] = useState<IntroPhase>(intro ? 'hold' : 'done')
+  const [held, setHeld] = useState(false)
+  // 인트로 동안 로고 묶음을 스플래시와 같은 화면 한가운데로 옮기는 거리(px).
+  const [shift, setShift] = useState(0)
+
+  const holding = phase === 'hold' || phase === 'leave'
+  const settled = phase === 'done' && !signedIn
+
+  useEffect(() => {
+    if (!animateIn) return
+    const t = setTimeout(() => setHeld(true), INTRO_HOLD_MS)
+    return () => clearTimeout(t)
+  }, [animateIn])
+
+  // 유지 시간이 끝나고 로그인 상태 확인이 끝나면: 로그아웃이면 로그인 화면으로 정리, 로그인이면 사라지기.
+  useEffect(() => {
+    if (phase !== 'hold' || !held || pending) return
+    setPhase(signedIn ? 'leave' : 'settle')
+  }, [phase, held, pending, signedIn])
+
+  useEffect(() => {
+    if (phase !== 'settle' && phase !== 'leave') return
+    const t = setTimeout(() => {
+      setPhase('done')
+      onIntroDone?.()
+    }, phase === 'settle' ? SETTLE_MS : LEAVE_MS)
+    return () => clearTimeout(t)
+  }, [phase, onIntroDone])
+
+  useLayoutEffect(() => {
+    if (!holding) return
+    const shell = shellRef.current
+    const logo = logoRef.current
+    if (!shell || !logo) return
+    const measure = () => {
+      const shellRect = shell.getBoundingClientRect()
+      const obscured = parseFloat(getComputedStyle(shell).getPropertyValue('--obscured-bottom')) || 0
+      // 스플래시(Splash)와 같은 기준: 아래쪽 가려진 높이를 뺀 영역의 한가운데.
+      const target = (shellRect.height - obscured) / 2
+      // transform 과 무관한 배치 기준 위치를 offsetTop 으로 구한다.
+      let top = 0
+      let node: HTMLElement | null = logo
+      while (node && node !== shell) {
+        top += node.offsetTop
+        const parent: Element | null = node.offsetParent
+        node = parent instanceof HTMLElement ? parent : null
+      }
+      setShift(target - (top + logo.offsetHeight / 2))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(shell)
+    observer.observe(logo)
+    return () => observer.disconnect()
+  }, [holding])
+
+  const logoStyle: CSSProperties = {
+    transform: holding ? `translateY(${shift}px)` : 'translateY(0px)',
+  }
+  const enterStyle = (animation: string): CSSProperties | undefined =>
+    animateIn ? { animation } : undefined
+
+  const revealClass = cn(
+    'transition-all duration-700 ease-out',
+    settled ? 'translate-y-0 opacity-100 delay-150' : 'pointer-events-none translate-y-6 opacity-0',
+  )
 
   return (
     <main
       ref={shellRef}
-      className="app-shell absolute inset-0 mx-auto flex max-w-md flex-col justify-between overflow-y-auto overscroll-none bg-background px-6 pt-[max(3rem,calc(var(--safe-area-top)+2rem))] pb-[calc(max(2rem,var(--safe-area-bottom))+var(--obscured-bottom))] min-[820px]:pt-16"
+      aria-hidden={signedIn || undefined}
+      className={cn(
+        'app-shell absolute inset-0 z-40 mx-auto flex max-w-md flex-col justify-between overflow-y-auto overscroll-none bg-background px-6 pt-[max(3rem,calc(var(--safe-area-top)+2rem))] pb-[calc(max(2rem,var(--safe-area-bottom))+var(--obscured-bottom))] min-[820px]:pt-16',
+        phase === 'leave' && 'pointer-events-none',
+      )}
+      style={
+        phase === 'leave'
+          ? { animation: `fade-out ${LEAVE_MS}ms ease-in forwards` }
+          : undefined
+      }
     >
       <div className="flex flex-1 flex-col items-center justify-center text-center">
-        <div className="flex size-24 items-center justify-center rounded-full bg-brand shadow-lg">
-          <span className="text-4xl font-extrabold tracking-tight text-white">JJ</span>
+        <div
+          ref={logoRef}
+          className={cn(
+            'flex flex-col items-center',
+            holding ? 'gap-8' : 'gap-6 transition-[transform,gap] duration-700 ease-out',
+          )}
+          style={logoStyle}
+        >
+          <div style={enterStyle(SUN_IN)}>
+            <BrandMark
+              className={cn(
+                'transition-[width,height] duration-700 ease-out',
+                holding ? 'size-28' : 'size-24',
+              )}
+            />
+          </div>
+          <div style={enterStyle(RISE_IN)}>
+            <h1
+              className={cn(
+                'h-10 leading-10 font-extrabold tracking-tight text-brand transition-[font-size] duration-700 ease-out',
+                holding ? 'text-4xl' : 'text-3xl',
+              )}
+            >
+              JJweiya
+            </h1>
+          </div>
         </div>
-        <h1 className="mt-6 text-3xl font-extrabold tracking-tight text-brand">JJweiya</h1>
 
         {hasPendingInvite && (
-          <Card className="mt-6 flex w-full items-center gap-3 bg-brand-soft p-4 text-left ring-brand/30">
+          <Card
+            className={cn(
+              'mt-6 flex w-full items-center gap-3 bg-brand-soft p-4 text-left ring-brand/30',
+              revealClass,
+            )}
+          >
             <Icon name="link" className="text-brand" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-brand">초대받은 여행 일정이 있어요.</p>
@@ -63,7 +200,12 @@ export function AuthScreen({ hasPendingInvite }: { hasPendingInvite: boolean }) 
         )}
 
         {error && (
-          <Card className="mt-4 flex w-full items-start gap-2.5 bg-brand-soft p-3.5 text-left ring-brand/30">
+          <Card
+            className={cn(
+              'mt-4 flex w-full items-start gap-2.5 bg-brand-soft p-3.5 text-left ring-brand/30',
+              revealClass,
+            )}
+          >
             <p className="min-w-0 flex-1 text-xs leading-relaxed font-medium text-brand">{error}</p>
             <button
               type="button"
@@ -77,11 +219,11 @@ export function AuthScreen({ hasPendingInvite }: { hasPendingInvite: boolean }) 
         )}
       </div>
 
-      <div className="space-y-3 pt-8">
+      <div className={cn('space-y-3 pt-8', revealClass)}>
         <Button
           variant="kakao"
           size="lg"
-          disabled={busy !== null}
+          disabled={busy !== null || !settled}
           onClick={loginKakao}
           className="w-full"
         >
@@ -92,7 +234,7 @@ export function AuthScreen({ hasPendingInvite }: { hasPendingInvite: boolean }) 
         <Button
           variant="google"
           size="lg"
-          disabled={busy !== null}
+          disabled={busy !== null || !settled}
           onClick={loginGoogle}
           className="w-full"
         >

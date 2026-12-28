@@ -101,11 +101,47 @@ export default function App() {
   }, [logout])
 
   const isLocal = authStatus === 'local'
+  const finishSplash = useCallback(() => setSplash(false), [])
+  const signedIn = (authStatus === 'signed_in' || isLocal) && Boolean(user)
+  // 첫 화면이 '로그인 확인 중' 또는 '로그아웃'으로 시작했는지 기록한다.
+  // 이 경우 스플래시를 따로 덮지 않고 AuthScreen 이 인트로 로고를 직접 그려서,
+  // 확인 중 → 로그아웃으로 바뀌어도 로고 등장 애니메이션이 다시 시작되지 않는다.
+  const introInAuth = useRef(authStatus === 'loading' || authStatus === 'signed_out')
+  if (authStatus === 'loading' || authStatus === 'signed_out') introInAuth.current = true
+  // 로그아웃 상태이거나, 인트로 도중 아직 확인 중이거나, 인트로 도중 로그인으로 확인돼 사라지는 중인 AuthScreen.
+  const showAuth =
+    authStatus === 'signed_out' ||
+    (splash && introInAuth.current && (authStatus === 'loading' || signedIn))
 
   return (
     <DeviceFrame>
-      {authStatus === 'signed_out' ? (
-        <AuthScreen hasPendingInvite={Boolean(pendingInvite)} />
+      {signedIn && user &&
+        (activeTripId ? (
+          <TripEditor
+            tripId={activeTripId}
+            user={user}
+            isLocal={isLocal}
+            onBack={goHome}
+            onLogout={handleLogout}
+          />
+        ) : (
+          <TripsHome
+            user={user}
+            isLocal={isLocal}
+            onSelectTrip={openTrip}
+            onLogout={handleLogout}
+            toast={toast}
+            onToast={setToast}
+          />
+        ))}
+      {showAuth ? (
+        <AuthScreen
+          hasPendingInvite={Boolean(pendingInvite)}
+          intro={splash}
+          pending={authStatus === 'loading'}
+          signedIn={signedIn}
+          onIntroDone={finishSplash}
+        />
       ) : authStatus === 'loading' || !user ? (
         <main className="app-shell absolute inset-0 mx-auto flex max-w-md items-center justify-center bg-background">
           <div className="flex flex-col items-center gap-3 text-muted">
@@ -113,25 +149,8 @@ export default function App() {
             <p className="text-xs font-medium">로그인 상태 확인 중…</p>
           </div>
         </main>
-      ) : activeTripId ? (
-        <TripEditor
-          tripId={activeTripId}
-          user={user}
-          isLocal={isLocal}
-          onBack={goHome}
-          onLogout={handleLogout}
-        />
-      ) : (
-        <TripsHome
-          user={user}
-          isLocal={isLocal}
-          onSelectTrip={openTrip}
-          onLogout={handleLogout}
-          toast={toast}
-          onToast={setToast}
-        />
-      )}
-      {splash && <Splash onDone={() => setSplash(false)} />}
+      ) : null}
+      {splash && !showAuth && <Splash onDone={finishSplash} />}
     </DeviceFrame>
   )
 }

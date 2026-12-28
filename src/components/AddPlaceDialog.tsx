@@ -2,13 +2,21 @@ import { useEffect, useRef, useState } from 'react'
 import type { Station } from '../data'
 import { distanceKm } from '../lib/geo'
 import { loadMaps } from '../lib/maps'
-import { resolveCountryPreset } from '../lib/countries'
+import { findCountryByCode, resolveCountryPreset } from '../lib/countries'
 import { addPlace, dayLabel, type LivePlace } from '../lib/trip'
 import { Icon } from './Icon'
 import { Skeleton } from './ui/skeleton'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
 
-type Props = { tripId: string; day: number; existing: LivePlace[]; country?: string; onClose: () => void }
+type Props = {
+  tripId: string
+  day: number
+  existing: LivePlace[]
+  country?: string
+  /** 여행에 저장된 ISO 나라 코드. 없으면 country 문자열로 찾는다. */
+  countryCode?: string
+  onClose: () => void
+}
 type Result = {
   id: string
   name: string
@@ -26,18 +34,34 @@ const isFood = (types: string[]) => types.some((t) => FOOD_TYPES.includes(t))
 const hasHangul = (s: string) => /[가-힣]/.test(s)
 const DEFAULT_CENTER = { lat: 35.68, lng: 139.74 }
 
-async function searchPlaces(text: string, region: string, center: { lat: number; lng: number }): Promise<Result[]> {
+// 검색 버튼으로 찾는 텍스트 검색. searchByText 에는 나라로 거르는 옵션이 없어서(region 은 결과 표기용),
+// 나라 코드가 있으면 주소 구성요소의 나라를 받아 그 나라가 아닌 결과는 걸러 낸다.
+async function searchPlaces(
+  text: string,
+  region: string,
+  center: { lat: number; lng: number },
+  countryCode?: string,
+): Promise<Result[]> {
   await loadMaps()
   const { Place } = (await google.maps.importLibrary('places')) as google.maps.PlacesLibrary
   const { places } = await Place.searchByText({
     textQuery: text,
-    fields: FIELDS,
+    fields: countryCode ? [...FIELDS, 'addressComponents'] : FIELDS,
     language: 'ko',
     region,
-    maxResultCount: 6,
+    maxResultCount: countryCode ? 12 : 6,
     locationBias: center,
   })
-  return places.flatMap((p) =>
+  const inCountry = (p: google.maps.places.Place) => {
+    if (!countryCode) return true
+    const c = p.addressComponents?.find((a) => a.types.includes('country'))
+    // 나라 정보가 없는 결과는 걸러 내지 않는다.
+    return !c?.shortText || c.shortText.toUpperCase() === countryCode.toUpperCase()
+  }
+  return places
+    .filter(inCountry)
+    .slice(0, 6)
+    .flatMap((p) =>
     p.location && p.displayName
       ? [
           {
@@ -60,7 +84,13 @@ const FIELDS = ['id', 'displayName', 'formattedAddress', 'location', 'types', 'r
 // 입력하는 동안 뜨는 자동완성 후보. 후보를 고르면 같은 세션 토큰으로 상세를 받아 한 세션으로 묶는다.
 type Suggestion = { key: string; main: string; sub: string; types: string[]; prediction: google.maps.places.PlacePrediction }
 
-async function suggest(text: string, token: google.maps.places.AutocompleteSessionToken, region: string, center: { lat: number; lng: number }): Promise<Suggestion[]> {
+async function suggest(
+  text: string,
+  token: google.maps.places.AutocompleteSessionToken,
+  region: string,
+  center: { lat: number; lng: number },
+  countryCode?: string,
+): Promise<Suggestion[]> {
   await loadMaps()
   const { AutocompleteSuggestion } = (await google.maps.importLibrary('places')) as google.maps.PlacesLibrary
   const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
@@ -69,6 +99,8 @@ async function suggest(text: string, token: google.maps.places.AutocompleteSessi
     locationBias: center,
     language: 'ko',
     region,
+    // 자동완성은 includedRegionCodes 로 그 나라 안의 후보만 받는다.
+    ...(countryCode && { includedRegionCodes: [countryCode.toLowerCase()] }),
   })
   return suggestions.flatMap((s) =>
     s.placePrediction
@@ -127,8 +159,11 @@ async function nearestStations(lat: number, lng: number, region: string): Promis
 
 // 장소 추가: 검색 → 고르면 좌표와 가까운 역을 받아 이 일차 맨 끝에 넣는다.
 // 하나 넣어도 창을 닫지 않고 입력칸을 비워, 이어서 계속 넣을 수 있다(순서는 다 넣은 뒤 편집 모드에서 바꾼다).
-export function AddPlaceDialog({ tripId, day, existing, country, onClose }: Props) {
-  const preset = resolveCountryPreset(country)
+export function AddPlaceDialog({ tripId, day, existing, country, countryCode, onClose }: Props) {
+  const preset = resolveCountryPreset(country, countryCode)
+  // 목록에 있는 나라일 때만 검색을 그 나라로 제한한다.
+  const restrictCode = preset.code ? findCountryByCode(preset.code)?.code : undefined
+  const countryLabel = preset.code ? preset.label : country?.trim() || ''
   const center = preset.center ?? DEFAULT_CENTER
   const [text, setText] = useState('')
   const [results, setResults] = useState<Result[] | null>(null)
@@ -156,7 +191,7 @@ export function AddPlaceDialog({ tripId, day, existing, country, onClose }: Prop
         await loadMaps()
         const { AutocompleteSessionToken } = (await google.maps.importLibrary('places')) as google.maps.PlacesLibrary
         token.current ??= new AutocompleteSessionToken()
-        const found = await suggest(q, token.current, preset.region, center)
+        const found = await suggest(q, token.current, preset.region, center, restrictCode)
         if (mine === seq.current) setSuggestions(found)
       } catch {
         if (mine === seq.current) setSuggestions([]) // 후보가 안 떠도 검색 버튼은 쓸 수 있다
@@ -183,7 +218,7 @@ export function AddPlaceDialog({ tripId, day, existing, country, onClose }: Prop
     setBusy('search')
     setError(null)
     try {
-      setResults(await searchPlaces(text.trim(), preset.region, center))
+      setResults(await searchPlaces(text.trim(), preset.region, center, restrictCode))
     } catch (e) {
       setError(e instanceof Error ? e.message : '검색하지 못했어요.')
     } finally {
@@ -258,7 +293,7 @@ export function AddPlaceDialog({ tripId, day, existing, country, onClose }: Prop
               setText(e.target.value)
               setResults(null)
             }}
-            placeholder="장소나 가게 이름 검색"
+            placeholder={restrictCode ? `${countryLabel} 내 장소 검색` : '장소나 가게 이름 검색'}
             className="min-w-0 flex-1 rounded-xl bg-card px-3.5 py-2.5 text-sm ring-1 ring-line outline-none focus:ring-2 focus:ring-brand"
           />
           <button type="submit" aria-label="검색" className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand text-white active:scale-95">

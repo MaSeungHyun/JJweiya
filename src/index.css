@@ -1,7 +1,7 @@
 @import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 @import 'tailwindcss';
 
-/* 테마 토큰: 라이트(흰 배경 + 브랜드 빨강) / 다크(시스템 설정을 따름) */
+/* 테마 토큰: 라이트(흰 배경 + JJweiya 레드 브랜드) / 다크(시스템 설정을 따름) */
 :root {
   --background: #ffffff;
   --foreground: #141414;
@@ -10,6 +10,7 @@
   --line: #e7e5e4;
   --brand: #e60033;
   --brand-soft: #fde8ec;
+  --mark-bg: #09090b;
   --kakao: #fee500;
   --kakao-foreground: #191919;
   --google: #ffffff;
@@ -22,6 +23,22 @@
   color-scheme: light;
 }
 
+/* 여행별 테마 프리셋 6가지 (라이트). 레드(red)는 예전 JJweiya 브랜드 빨강을 그대로 쓴다. */
+:root {
+  --theme-blue: #2563eb;
+  --theme-blue-soft: #eff6ff;
+  --theme-red: #e60033;
+  --theme-red-soft: #fde8ec;
+  --theme-teal: #0d9488;
+  --theme-teal-soft: #f0fdfa;
+  --theme-orange: #ea580c;
+  --theme-orange-soft: #fff7ed;
+  --theme-indigo: #4f46e5;
+  --theme-indigo-soft: #eef2ff;
+  --theme-green: #16a34a;
+  --theme-green-soft: #f0fdf4;
+}
+
 /* 어느 쪽이든 settings.ts 가 <html data-theme> 를 정한다(설정이 없으면 시스템 설정). */
 :root[data-theme='dark'] {
   --background: #0f0f11;
@@ -29,12 +46,28 @@
   --muted: #9a9aa2;
   --card: #1a1a1d;
   --line: #2a2a2e;
-  --brand: #ff3d5c;
+  --brand: #e60033;
   --brand-soft: #3a1119;
   --google: #131314;
   --google-foreground: #e3e3e3;
   --google-line: #8e918f;
   color-scheme: dark;
+}
+
+/* 여행별 테마 프리셋 (다크): 어두운 배경에서 읽히도록 밝게, 옅은 배경은 어둡게. 레드는 예전 다크 브랜드 색. */
+:root[data-theme='dark'] {
+  --theme-blue: #60a5fa;
+  --theme-blue-soft: #172554;
+  --theme-red: #e60033;
+  --theme-red-soft: #3a1119;
+  --theme-teal: #2dd4bf;
+  --theme-teal-soft: #0f2e2b;
+  --theme-orange: #fb923c;
+  --theme-orange-soft: #3a1d0c;
+  --theme-indigo: #818cf8;
+  --theme-indigo-soft: #1e1b4b;
+  --theme-green: #4ade80;
+  --theme-green-soft: #0f2e1a;
 }
 
 @theme inline {
@@ -47,6 +80,7 @@
   --color-line: var(--line);
   --color-brand: var(--brand);
   --color-brand-soft: var(--brand-soft);
+  --color-mark-bg: var(--mark-bg);
   --color-kakao: var(--kakao);
   --color-kakao-foreground: var(--kakao-foreground);
   --color-google: var(--google);
@@ -56,6 +90,83 @@
   --color-google-green: var(--google-green);
   --color-google-yellow: var(--google-yellow);
   --color-google-red: var(--google-red);
+  /* 여행 테마 스와치용 고정 색 (여행 테마에 따라 바뀌지 않는다) */
+  --color-theme-blue: var(--theme-blue);
+  --color-theme-red: var(--theme-red);
+  --color-theme-teal: var(--theme-teal);
+  --color-theme-orange: var(--theme-orange);
+  --color-theme-indigo: var(--theme-indigo);
+  --color-theme-green: var(--theme-green);
+}
+
+/* 여행별 테마: data-trip-theme 가 붙은 요소(와 그 안의 요소)에서 --brand / --brand-soft 를 덮어쓴다.
+   @theme inline 이라 bg-brand 등은 var(--brand) 를 그대로 쓰므로, 하위 요소에서 --brand 를 바꾸면 바로 반영된다.
+   다이얼로그는 프레임으로 포털되므로, 여행 화면(TripEditor)이 <html> 에도 같은 속성을 붙여 둔다.
+   --trip-accent-from / --trip-accent-to: 포인트 막대·점의 그라데이션 양 끝 색. 기본은 둘 다 --brand (단색). */
+:root {
+  --trip-accent-from: var(--brand);
+  --trip-accent-to: var(--brand);
+}
+
+[data-trip-theme] {
+  --trip-accent-from: var(--brand);
+  --trip-accent-to: var(--brand);
+}
+
+[data-trip-theme='blue'] {
+  --brand: var(--theme-blue);
+  --brand-soft: var(--theme-blue-soft);
+}
+
+[data-trip-theme='red'] {
+  --brand: var(--theme-red);
+  --brand-soft: var(--theme-red-soft);
+}
+
+[data-trip-theme='teal'] {
+  --brand: var(--theme-teal);
+  --brand-soft: var(--theme-teal-soft);
+}
+
+[data-trip-theme='orange'] {
+  --brand: var(--theme-orange);
+  --brand-soft: var(--theme-orange-soft);
+}
+
+[data-trip-theme='indigo'] {
+  --brand: var(--theme-indigo);
+  --brand-soft: var(--theme-indigo-soft);
+}
+
+[data-trip-theme='green'] {
+  --brand: var(--theme-green);
+  --brand-soft: var(--theme-green-soft);
+}
+
+/* 국기 두 색: 그라데이션 끝 색만 두 번째 국기 색으로 바꾼다. */
+[data-trip-theme-to='blue'] {
+  --trip-accent-to: var(--theme-blue);
+}
+[data-trip-theme-to='red'] {
+  --trip-accent-to: var(--theme-red);
+}
+[data-trip-theme-to='teal'] {
+  --trip-accent-to: var(--theme-teal);
+}
+[data-trip-theme-to='orange'] {
+  --trip-accent-to: var(--theme-orange);
+}
+[data-trip-theme-to='indigo'] {
+  --trip-accent-to: var(--theme-indigo);
+}
+[data-trip-theme-to='green'] {
+  --trip-accent-to: var(--theme-green);
+}
+
+/* 여행 포인트 색 배경: 단색 나라·직접 고른 색은 단색, 두 색 국기는 대각선 그라데이션. */
+@utility bg-trip-accent {
+  background-color: var(--brand);
+  background-image: linear-gradient(135deg, var(--trip-accent-from), var(--trip-accent-to));
 }
 
 /* safe area 값. 일반 웹(사파리 탭 등)에서는 브라우저가 알아서 툴바를 피하므로 0 이고,
@@ -217,4 +328,12 @@ body {
   select {
     font-size: 16px;
   }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

@@ -8,7 +8,7 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { UserProfile } from '../lib/auth'
 import { resolveCountryPreset } from '../lib/countries'
 import { storageEnabled } from '../lib/firebase'
@@ -24,6 +24,7 @@ import {
   type LiveDay,
   type LivePlace,
 } from '../lib/trip'
+import { resolveTripThemeSet, tripThemeAttrs } from '../lib/theme'
 import { updateTripMeta, type TripFormInput } from '../lib/trips'
 import { useMyLocation, type Point } from '../lib/useMyLocation'
 import { usePinViewport } from '../lib/viewport'
@@ -99,7 +100,25 @@ export function TripEditor({ tripId, user, isLocal, onBack, onLogout }: Props) {
   const detail = allPlaces.find((p) => p.id === detailId) ?? null
   const editPlace = allPlaces.find((p) => p.id === editId) ?? null
   const country = state.trip?.country
-  const countryPreset = resolveCountryPreset(country)
+  const countryCode = state.trip?.countryCode
+  const countryPreset = resolveCountryPreset(country, countryCode)
+
+  // 여행 테마 색: 직접 고른 단색, 없으면 나라 국기 색(두 색 국기는 그라데이션).
+  const tripTheme = resolveTripThemeSet(state.trip)
+  const themeAttrs = tripThemeAttrs(tripTheme)
+  // 다이얼로그는 프레임으로 포털되고 지도 경로선도 <html> 의 --brand 를 읽으므로,
+  // 이 여행이 열려 있는 동안 <html> 에도 같은 테마 속성을 붙였다가 나갈 때 지운다.
+  // 지도(자식)의 useEffect 보다 먼저 반영되도록 useLayoutEffect 를 쓴다.
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.dataset.tripTheme = tripTheme.theme
+    if (tripTheme.themeTo) root.dataset.tripThemeTo = tripTheme.themeTo
+    else delete root.dataset.tripThemeTo
+    return () => {
+      delete root.dataset.tripTheme
+      delete root.dataset.tripThemeTo
+    }
+  }, [tripTheme.theme, tripTheme.themeTo])
 
   // 별표(Plan B) 탭: 내 위치에서 가까운 순으로 보여 준다.
   const planB = current?.day === PLAN_B_DAY
@@ -195,7 +214,7 @@ export function TripEditor({ tripId, user, isLocal, onBack, onLogout }: Props) {
 
   return (
     <>
-      <main ref={shellRef} className="app-shell absolute inset-0 mx-auto max-w-md overscroll-none bg-card">
+      <main ref={shellRef} {...themeAttrs} className="app-shell absolute inset-0 mx-auto max-w-md overscroll-none bg-card">
         <div className="scroll-lock absolute inset-0 bg-card">
           <MapView
             key={`${tripId}-${dark ? 'dark' : 'light'}`}
@@ -203,6 +222,7 @@ export function TripEditor({ tripId, user, isLocal, onBack, onLogout }: Props) {
             selectedId={selectedId}
             followId={followId}
             defaultCenter={countryPreset.center}
+            defaultZoom={countryPreset.zoom}
             onSelect={(id) => {
               setMiniDir(0)
               selectFromMap(id)
@@ -354,7 +374,7 @@ export function TripEditor({ tripId, user, isLocal, onBack, onLogout }: Props) {
               )}
               <button
                 onClick={() => setEditing((v) => !v)}
-                className="flex items-center gap-1.5 rounded-full bg-brand px-4 py-3 text-sm font-semibold text-white shadow-lg transition active:scale-95"
+                className="bg-trip-accent flex items-center gap-1.5 rounded-full px-4 py-3 text-sm font-semibold text-white shadow-lg transition active:scale-95"
               >
                 <Icon name={editing ? 'check' : 'pencil'} className="size-4" />
                 {editing ? '완료' : '편집'}
@@ -421,6 +441,7 @@ export function TripEditor({ tripId, user, isLocal, onBack, onLogout }: Props) {
           day={current.day}
           existing={current.places}
           country={country}
+          countryCode={countryCode}
           onClose={() => setAdding(false)}
         />
       )}
@@ -676,7 +697,7 @@ function TopBar({
       </button>
 
       <div className="pointer-events-auto flex max-w-[60%] items-center gap-1.5 rounded-full bg-background/90 py-1.5 pr-1.5 pl-3.5 shadow-md ring-1 ring-line backdrop-blur">
-        <span className="size-2 shrink-0 rounded-full bg-brand" />
+        <span className="bg-trip-accent size-2 shrink-0 rounded-full" />
         {isOwner && onEditTrip ? (
           <button
             onClick={onEditTrip}
@@ -692,7 +713,7 @@ function TopBar({
           <button
             onClick={onShare}
             aria-label="여행 공유"
-            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-white active:scale-95"
+            className="bg-trip-accent flex size-8 shrink-0 items-center justify-center rounded-full text-white active:scale-95"
           >
             <Icon name="share" className="size-4" />
           </button>

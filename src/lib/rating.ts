@@ -35,7 +35,7 @@ export function useRatings(tripId: string, state: TripState, canWrite: boolean) 
 
   useEffect(() => {
     if (state.status !== 'ready' || !canWrite) return
-    const region = resolveCountryPreset(state.trip.country).region
+    const region = resolveCountryPreset(state.trip.country, state.trip.countryCode).region
     const now = Date.now()
     const todo = state.days
       .flatMap((d) => d.places)

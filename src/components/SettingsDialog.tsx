@@ -5,6 +5,7 @@ import { cn } from '../lib/utils'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
+import { UserAvatar } from './ui/user-avatar'
 import { Icon } from './Icon'
 
 function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -65,19 +66,17 @@ export function SettingsDialog({
 
           {user && (
             <div className="mt-3 flex items-center gap-3 rounded-2xl bg-card p-3.5 ring-1 ring-line">
-              {user.photoURL ? (
-                <img src={user.photoURL} alt="" className="size-10 shrink-0 rounded-full object-cover ring-1 ring-line" />
-              ) : (
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">
-                  <Icon name="user" className="size-5" />
-                </div>
-              )}
+              <UserAvatar
+                photoURL={user.photoURL}
+                name={user.displayName}
+                provider={isLocal ? null : user.provider}
+                size="md"
+                surface="card"
+              />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <p className="truncate text-sm font-bold">{user.displayName}</p>
-                  <Badge variant={isLocal ? 'default' : 'brand'}>
-                    {isLocal ? '로컬 모드' : user.provider === 'kakao' ? '카카오' : 'Google'}
-                  </Badge>
+                  {isLocal && <Badge variant="default">로컬 모드</Badge>}
                 </div>
                 {user.email && <p className="truncate text-xs text-muted">{user.email}</p>}
               </div>

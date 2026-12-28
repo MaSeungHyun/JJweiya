@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { resolveTripThemeSet, tripThemeAttrs } from '../../lib/theme'
 import { formatTripDates, type TripDoc, type TripRole } from '../../lib/trips'
 import { Icon } from '../Icon'
 import { Badge } from '../ui/badge'
@@ -27,7 +28,10 @@ export function TripCard({ trip, role, onOpen, onShare, onEdit, onDelete, onLeav
   const memberCount = trip.memberIds?.length ?? 1
 
   return (
-    <Card className="overflow-hidden transition active:scale-[0.99]">
+    <Card
+      {...tripThemeAttrs(resolveTripThemeSet(trip))}
+      className="overflow-hidden transition active:scale-[0.99]"
+    >
       <div
         role="button"
         tabIndex={0}
@@ -51,7 +55,7 @@ export function TripCard({ trip, role, onOpen, onShare, onEdit, onDelete, onLeav
             </div>
             <h3 className="mt-2.5 truncate text-lg font-bold text-foreground">{trip.title}</h3>
           </div>
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-background text-muted ring-1 ring-line">
+          <span className="bg-trip-accent flex size-9 shrink-0 items-center justify-center rounded-full text-white">
             <Icon name="chevron-right" className="size-4" />
           </span>
         </div>

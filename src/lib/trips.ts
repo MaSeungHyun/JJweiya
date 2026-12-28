@@ -17,6 +17,7 @@ import { seedDays } from '../seed'
 import { stations as seedStations } from '../stations'
 import type { UserProfile } from './auth'
 import { db } from './firebase'
+import { isTripThemeColor, type TripThemeColor } from './theme'
 
 export type TripRole = 'owner' | 'editor' | 'viewer'
 
@@ -34,6 +35,10 @@ export type TripDoc = {
   id: string
   title: string
   country: string
+  /** ISO 3166-1 alpha-2 나라 코드 (예: JP). 예전 여행에는 없을 수 있다. */
+  countryCode?: string
+  /** 직접 고른 테마 단색. 없거나 'auto' 면 나라 국기 색을 따른다. */
+  themeColor?: TripThemeColor
   startDate?: string
   endDate?: string
   dayCount: number
@@ -49,6 +54,9 @@ export type TripDoc = {
 export type TripFormInput = {
   title: string
   country: string
+  countryCode?: string
+  /** 직접 고른 테마 단색. 없거나 'auto' 면 나라 국기 색을 따른다. */
+  themeColor?: TripThemeColor
   startDate?: string
   endDate?: string
   dayCount: number
@@ -107,6 +115,13 @@ export function subscribeLocalTrips(fn: () => void) {
   }
 }
 
+/** 저장된 themeColor 가 알 수 없는 값이면 지워서 '국기 자동'으로 본다. */
+function normalizeTrip(trip: TripDoc): TripDoc {
+  if (trip.themeColor === undefined || isTripThemeColor(trip.themeColor)) return trip
+  const { themeColor: _bad, ...rest } = trip
+  return rest
+}
+
 function defaultLocalTokyo(): TripDoc {
   const now = Date.now()
   return {
@@ -133,7 +148,7 @@ export function loadLocalTrips(): TripDoc[] {
       return init
     }
     const parsed = JSON.parse(raw) as TripDoc[]
-    return Array.isArray(parsed) ? parsed : [defaultLocalTokyo()]
+    return Array.isArray(parsed) ? parsed.map(normalizeTrip) : [defaultLocalTokyo()]
   } catch {
     return [defaultLocalTokyo()]
   }
@@ -172,7 +187,7 @@ export function useTrips(uid: string | null): { trips: TripDoc[]; loading: boole
       q,
       (snap) => {
         const list = snap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<TripDoc, 'id'>) }))
+          .map((d) => normalizeTrip({ id: d.id, ...(d.data() as Omit<TripDoc, 'id'>) }))
           .sort((a, b) => (b.updatedAt ?? b.createdAt ?? 0) - (a.updatedAt ?? a.createdAt ?? 0))
         setTrips(list)
         setLoading(false)
@@ -195,6 +210,8 @@ export async function createTrip(user: UserProfile, input: TripFormInput): Promi
   const base = clean({
     title: input.title.trim(),
     country: input.country.trim(),
+    countryCode: input.countryCode || undefined,
+    themeColor: isTripThemeColor(input.themeColor) ? input.themeColor : undefined,
     startDate: input.startDate || undefined,
     endDate: input.endDate || undefined,
     dayCount,
@@ -284,6 +301,8 @@ export async function updateTripMeta(tripId: string, input: TripFormInput, exist
             ...t,
             title: input.title.trim(),
             country: input.country.trim(),
+            countryCode: input.countryCode || undefined,
+            themeColor: isTripThemeColor(input.themeColor) ? input.themeColor : undefined,
             startDate: input.startDate || undefined,
             endDate: input.endDate || undefined,
             dayCount,
@@ -300,6 +319,10 @@ export async function updateTripMeta(tripId: string, input: TripFormInput, exist
   const patch: Record<string, unknown> = {
     title: input.title.trim(),
     country: input.country.trim(),
+    // 목록에 없는 예전 나라 값으로 두면 코드가 없을 수 있어, 그때는 지운다.
+    countryCode: input.countryCode ? input.countryCode : deleteField(),
+    // '국기 자동'이면 저장된 단색을 지워 나라 국기 색을 따르게 한다.
+    themeColor: isTripThemeColor(input.themeColor) ? input.themeColor : deleteField(),
     startDate: input.startDate ? input.startDate : deleteField(),
     endDate: input.endDate ? input.endDate : deleteField(),
     dayCount,
