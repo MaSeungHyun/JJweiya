@@ -53,6 +53,24 @@ export async function upsertUserProfile(profile: UserProfile): Promise<void> {
   }
 }
 
+// Firebase 오류 코드별 안내. 원인을 알 수 있게 코드도 함께 보여 준다.
+const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
+  'auth/operation-not-allowed': 'Firebase 콘솔에서 Google 로그인이 켜져 있지 않아요. (Authentication > 로그인 방법)',
+  'auth/unauthorized-domain': '이 주소는 Firebase 승인된 도메인에 등록되어 있지 않아요.',
+  'auth/network-request-failed': '네트워크 연결을 확인한 뒤 다시 시도해 주세요.',
+  'auth/web-storage-unsupported': '브라우저가 저장소를 막고 있어요. 시크릿 모드나 쿠키 차단을 끄고 다시 시도해 주세요.',
+  'auth/account-exists-with-different-credential': '같은 이메일로 다른 방법으로 가입한 계정이 있어요.',
+  'auth/user-disabled': '사용이 중지된 계정이에요.',
+  'auth/too-many-requests': '시도가 너무 많았어요. 잠시 뒤에 다시 시도해 주세요.',
+  'auth/internal-error': 'Google 로그인 창을 열지 못했어요. 카카오톡 같은 앱 안 브라우저라면 Safari·Chrome 에서 열어 주세요.',
+}
+
+function googleErrorMessage(code: string | undefined): string {
+  const hint = code ? GOOGLE_ERROR_MESSAGES[code] : undefined
+  if (hint) return `Google 로그인에 실패했어요. ${hint} (${code})`
+  return code ? `Google 로그인에 실패했어요. 다시 시도해 주세요. (${code})` : 'Google 로그인에 실패했어요. 다시 시도해 주세요.'
+}
+
 export async function signInWithGoogle(): Promise<UserProfile | null> {
   if (!auth) throw new Error('Firebase Auth 가 설정되지 않았어요.')
   const provider = new GoogleAuthProvider()
@@ -71,7 +89,8 @@ export async function signInWithGoogle(): Promise<UserProfile | null> {
     if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
       return null
     }
-    throw new Error('Google 로그인에 실패했어요. 다시 시도해 주세요.')
+    console.error('Google 로그인 실패', e)
+    throw new Error(googleErrorMessage(code))
   }
 }
 
