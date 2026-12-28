@@ -52,6 +52,18 @@ export const useAuthStore = create<AuthState>()((set) => ({
     let cancelled = false
     let unsub: (() => void) | undefined
 
+    // 카카오로 이동했다가 실패·취소로 뒤로 돌아오면 브라우저가 이전 화면을 그대로 되살려(bfcache)
+    // '카카오 로그인 이동 중…' 상태로 버튼이 막힌 채 남는다. 화면이 다시 보이면 풀어 준다.
+    const releaseKakaoBusy = () => set((s) => (s.busy === 'kakao' ? { busy: null } : s))
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) releaseKakaoBusy()
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') releaseKakaoBusy()
+    }
+    window.addEventListener('pageshow', onPageShow)
+    document.addEventListener('visibilitychange', onVisible)
+
     ;(async () => {
       // OAuth 콜백(카카오/구글 리다이렉트)을 먼저 처리해 로그인 화면이 깜빡이지 않게 한다.
       const kakaoRes = await completeKakaoCallbackIfPresent()
@@ -87,6 +99,8 @@ export const useAuthStore = create<AuthState>()((set) => ({
     return () => {
       cancelled = true
       unsub?.()
+      window.removeEventListener('pageshow', onPageShow)
+      document.removeEventListener('visibilitychange', onVisible)
     }
   },
 

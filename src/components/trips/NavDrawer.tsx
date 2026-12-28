@@ -49,7 +49,7 @@ export function NavDrawer({ open, active, onSelect, onClose }: Props) {
         tabIndex={-1}
         onClick={onClose}
         className={cn(
-          'absolute inset-0 bg-foreground/40 backdrop-blur-xs transition-opacity duration-300',
+          'absolute inset-0 bg-black/50 backdrop-blur-xs transition-opacity duration-300',
           open ? 'opacity-100' : 'opacity-0',
         )}
       />
